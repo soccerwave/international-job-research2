@@ -1,0 +1,302 @@
+{
+  "window": "2026-11-16/2026-11-29",
+  "note": "Independent AI report references; listed titles simplified for matching; not employer-verified by this audit.",
+  "records": [
+    {
+      "ref_id": 1,
+      "source": "euraxess",
+      "source_job_id": "450256",
+      "title": "Fit Brain Exercise Neuroscience and EEG",
+      "institution": "Jagiellonian University",
+      "country_code": "PL",
+      "independent_label": "APPLY",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 2,
+      "source": "academicpositions",
+      "source_job_id": "255567",
+      "title": "Post-doctoral assistant Department of Rehabilitation Sciences",
+      "institution": "Ghent University",
+      "country_code": "BE",
+      "independent_label": "APPLY",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 3,
+      "source": "academicpositions",
+      "source_job_id": "253789",
+      "title": "Postdoctoral Position in Monitoring Load and Recovery in Athletes",
+      "institution": "ETH Zurich",
+      "country_code": "CH",
+      "independent_label": "APPLY",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 4,
+      "source": "academicpositions",
+      "source_job_id": "250633",
+      "title": "Professor in Strength and Conditioning",
+      "institution": "KU Leuven",
+      "country_code": "BE",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 5,
+      "source": "academicpositions",
+      "source_job_id": "250634",
+      "title": "Professor in Exercise and Muscle Physiology",
+      "institution": "KU Leuven",
+      "country_code": "BE",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 6,
+      "source": "academicpositions",
+      "source_job_id": "253822",
+      "title": "Postdoc Gut-Brain Interactions",
+      "institution": "German Institute of Human Nutrition DIfE",
+      "country_code": "DE",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 7,
+      "source": "academicpositions",
+      "source_job_id": "254930",
+      "title": "Postdoctoral Researcher in Digitalization Lifestyle and Health",
+      "institution": "Karolinska Institutet",
+      "country_code": "SE",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": [
+        {
+          "source": "euraxess",
+          "id": "478616"
+        }
+      ]
+    },
+    {
+      "ref_id": 8,
+      "source": "academicpositions",
+      "source_job_id": "254922",
+      "title": "Postdoktor i idrettsvitenskap",
+      "institution": "University of Agder",
+      "country_code": "NO",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 9,
+      "source": "academicpositions",
+      "source_job_id": "255458",
+      "title": "Doctoral Assistant Rehabilitation Sciences",
+      "institution": "KU Leuven",
+      "country_code": "BE",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 10,
+      "source": "euraxess",
+      "source_job_id": "481658",
+      "title": "Post-doc in Psychology",
+      "institution": "Universite de Strasbourg",
+      "country_code": "FR",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 11,
+      "source": "euraxess",
+      "source_job_id": "481422",
+      "title": "Postdoctoral Position in Computational Neuroscience and Neuroimaging",
+      "institution": "IIT",
+      "country_code": "IT",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 12,
+      "source": "academicpositions",
+      "source_job_id": "255354",
+      "title": "Junior Postdoc Position Semiotic Coordination at Donders Centre for Cognition",
+      "institution": "Radboud University",
+      "country_code": "NL",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 13,
+      "source": "euraxess",
+      "source_job_id": "479932",
+      "title": "Postdoctoral Researcher and Project Coordinator",
+      "institution": "ISGlobal",
+      "country_code": "ES",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 14,
+      "source": "academicpositions",
+      "source_job_id": "254999",
+      "title": "Researcher in Psychology",
+      "institution": "Orebro University",
+      "country_code": "SE",
+      "independent_label": "REVIEW",
+      "group": "main",
+      "alternative_ids": [
+        {
+          "source": "euraxess",
+          "id": "479149"
+        }
+      ]
+    },
+    {
+      "ref_id": 15,
+      "source": "euraxess",
+      "source_job_id": "450911",
+      "title": "VP4 Research Specialist Junior Postdoc",
+      "institution": "University of Ostrava",
+      "country_code": "CZ",
+      "independent_label": "EXPIRED",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 16,
+      "source": "euraxess",
+      "source_job_id": "480145",
+      "title": "Postdoctoral scholarship in Integrative Neurophysiology",
+      "institution": "Umea University",
+      "country_code": "SE",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 17,
+      "source": "academicpositions",
+      "source_job_id": "254704",
+      "title": "Post-Doctoral Researcher 4 years",
+      "institution": "University of Neuchatel",
+      "country_code": "CH",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 18,
+      "source": "euraxess",
+      "source_job_id": "482066",
+      "title": "Chercheur-e post-doctorant-e UFR SHA 27888",
+      "institution": "Universite de Poitiers",
+      "country_code": "FR",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 19,
+      "source": "euraxess",
+      "source_job_id": "481707",
+      "title": "PhD Postdoc in Neuroimaging Brain Connectivity and Depression",
+      "institution": "Vrije Universiteit Amsterdam",
+      "country_code": "NL",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 20,
+      "source": "euraxess",
+      "source_job_id": "481717",
+      "title": "Postdoctoral researcher in nursing sciences",
+      "institution": "University of Luxembourg",
+      "country_code": "LU",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 21,
+      "source": "euraxess",
+      "source_job_id": "479143",
+      "title": "Post-Doc in Cognitive Neuroscience",
+      "institution": "CNRS",
+      "country_code": "FR",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 22,
+      "source": "euraxess",
+      "source_job_id": "479959",
+      "title": "Postdoctoral Fellowships in Neuroscience",
+      "institution": "Linkoping University",
+      "country_code": "SE",
+      "independent_label": "UNVERIFIED",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 23,
+      "source": "euraxess",
+      "source_job_id": "483199",
+      "title": "InGA Postdoc position",
+      "institution": "Masaryk University",
+      "country_code": "CZ",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 24,
+      "source": "euraxess",
+      "source_job_id": "474881",
+      "title": "Postdoctoral Position in Social and Experimental Psychology",
+      "institution": "Universite de Strasbourg",
+      "country_code": "FR",
+      "independent_label": "UNVERIFIED",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 25,
+      "source": "euraxess",
+      "source_job_id": "",
+      "title": "Superior research technician Translational Research Group Respiratory Medicine",
+      "institution": "IRBLleida",
+      "country_code": "ES",
+      "independent_label": "REVIEW",
+      "group": "supplementary",
+      "alternative_ids": []
+    },
+    {
+      "ref_id": 26,
+      "source": "euraxess",
+      "source_job_id": "",
+      "title": "Associate Professor Faculty of Physical Education and Sport",
+      "institution": "Comenius University",
+      "country_code": "SK",
+      "independent_label": "LOW_PRIORITY",
+      "group": "supplementary",
+      "alternative_ids": []
+    }
+  ]
+}
