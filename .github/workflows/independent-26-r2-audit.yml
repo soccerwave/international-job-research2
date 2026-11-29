@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - audit/independent-26-vs-r2-20261129
     paths:
       - '.github/workflows/independent-26-r2-audit.yml'
