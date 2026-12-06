@@ -1,0 +1,62 @@
+name: UniJobs Technical Probe (isolated)
+on:
+  push:
+    branches: ['probe/unijobs-phase1b']
+    paths: ['.github/workflows/unijobs-technical-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: unijobs-technical-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/probe/unijobs-phase1b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install requests==2.32.5 beautifulsoup4==4.13.4
+      - name: Validate parser offline
+        run: |
+          python -m py_compile scripts/probe_unijobs.py
+          PYTHONPATH=scripts python - <<'PY'
+          from probe_unijobs import listing, detail
+          n, rows, pages = listing('<main>26 roles match<a href="/jobs/example"><h2>Lecturer</h2></a><a href="/jobs?page=2">Next</a></main>')
+          assert n == 26 and len(rows) == 1 and pages == [2]
+          d = detail('<main><h1>Lecturer</h1><a href="https://example.org/job">Apply</a></main>', 'https://www.unijobs.ac/jobs/example')
+          assert d['title'] == 'Lecturer' and len(d['apply_links']) == 1
+          PY
+      - name: Run sequential technical probe
+        run: python scripts/probe_unijobs.py --max-pages 100 --sample 12 --delay 2
+      - name: Upload diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unijobs-probe-diagnostics
+          path: probe-output/report.json
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Encrypt detailed evidence
+        if: always()
+        env:
+          ARTIFACT_ENCRYPTION_KEY: ${{ secrets.ARTIFACT_ENCRYPTION_KEY }}
+        run: |
+          if [ -d probe-output ] && [ -n "${ARTIFACT_ENCRYPTION_KEY:-}" ]; then
+            bash scripts/secure_artifact.sh pack probe-output secure-artifacts/unijobs-probe.tar.gz.enc .
+          else
+            echo 'Detailed evidence not uploaded: missing key or output.'
+          fi
+      - name: Upload encrypted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unijobs-probe-evidence
+          path: secure-artifacts/unijobs-probe.tar.gz.enc
+          retention-days: 7
+          if-no-files-found: warn
