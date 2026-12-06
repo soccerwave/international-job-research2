@@ -32,8 +32,27 @@ jobs:
           d = detail('<main><h1>Lecturer</h1><a href="https://example.org/job">Apply</a></main>', 'https://www.unijobs.ac/jobs/example')
           assert d['title'] == 'Lecturer' and len(d['apply_links']) == 1
           PY
-      - name: Run sequential technical probe
-        run: python scripts/probe_unijobs.py --max-pages 100 --sample 12 --delay 2
+      - name: Diagnose access with one unchanged request
+        run: |
+          mkdir -p probe-output
+          python - <<'PY'
+          import json, requests
+          from bs4 import BeautifulSoup
+          from pathlib import Path
+          url = "https://www.unijobs.ac/jobs"
+          report = {"url": url}
+          try:
+              r = requests.get(url, headers={"User-Agent": "PersonalAcademicJobSearch/1.0 (authorized technical probe; low rate)"}, timeout=(10,30))
+              safe = ("server", "date", "content-type", "cf-ray", "cf-mitigated", "retry-after", "x-request-id", "x-cache", "via", "x-sucuri-id", "x-sucuri-block")
+              soup = BeautifulSoup(r.text[:100000], "html.parser")
+              report.update(status=r.status_code, final_url=r.url, redirects=[x.status_code for x in r.history], headers={k:r.headers[k] for k in safe if k in r.headers}, title=soup.title.get_text(strip=True) if soup.title else None, response_bytes=len(r.content))
+              if r.status_code >= 400:
+                  report["error_text"] = " ".join(soup.get_text(" ",strip=True).split())[:1000]
+          except requests.RequestException as e:
+              report["error"] = str(e)
+          Path("probe-output/report.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
       - name: Upload diagnostics only
         if: always()
         uses: actions/upload-artifact@v4
