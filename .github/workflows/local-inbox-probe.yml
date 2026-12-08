@@ -14,3 +14,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest discover -s tests -p test_local_delayed_inbox.py -v
+      - run: python -m unittest discover -s tests -p test_local_inbox_plan.py -v
