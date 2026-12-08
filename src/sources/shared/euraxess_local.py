@@ -26,6 +26,14 @@ def listing_metadata(item):
             'deadline_raw': deadline.group(0) if deadline else None}
 
 
+def clean_detail_text(html):
+    text = html_to_text(html)
+    # Strip only the observed page chrome, not expiration statements in the JD.
+    text = re.sub(r"^STATUS:\s*EXPIRED\s+(?=\d{1,2} [A-Za-z]+ \d{4} Job Information)", "", text, flags=re.I)
+    text = re.sub(r"\s+STATUS:\s*EXPIRED\s+Apply now\s+Share this page\b.*$", "", text, flags=re.I)
+    return text
+
+
 def next_filtered_page(html, url, country, offer):
     soup = BeautifulSoup(html, "html.parser")
     candidates = set()
@@ -117,10 +125,13 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                 response = session.get(item["url"])
                 response.raise_for_status()
                 meta = eu.parse_detail_metadata(response.text)
-                detail = html_to_text(response.text)
+                detail = clean_detail_text(response.text)
+                if 'Offer Description' not in detail or 'Job Information' not in detail:
+                    raise ValueError('Unrecognized detail content')
                 status = "PARTIAL" if detail else "UNAVAILABLE"
             except Exception as exc:
                 session.stopped = True
+                detail = None
                 status, failure = "FETCH_FAILED", str(exc)
                 detail_failures += 1
         elif enrich_detail:
@@ -154,4 +165,4 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
     return records, {"coverage":"OK" if complete and not detail_failures else "PARTIAL",
                      "listing_complete":complete, "pages":pages,
                      "records":len(records), "detail_failures":detail_failures,
-                     "stop_reason":reason}
+                     "stop_reason":reason, "session_stopped":session.stopped}
