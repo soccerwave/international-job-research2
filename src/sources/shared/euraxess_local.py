@@ -1,0 +1,116 @@
+"""Local EURAXESS collection from an already user-selected country filter.
+
+No automated challenge handling, no fallback after denial, no production writes.
+The first page is the result of the ordinary browser filter form.
+"""
+from urllib.parse import urlparse
+from . import euraxess as eu
+from .common import make_record, html_to_text, CODE_TO_COUNTRY_NAME
+from .pagination import next_listing_url
+from .euraxess_local_transport import LocalBrowserSession
+import time
+
+def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
+                     pace_seconds=3.0):
+    if pace_seconds < 1:
+        raise ValueError("Minimum navigation interval is one second")
+    session = LocalBrowserSession(page)
+    items = {}
+    visited = set()
+    pages = 0
+    complete = False
+    reason = "unknown"
+    expected = CODE_TO_COUNTRY_NAME.get(country_code)
+    if not expected:
+        raise ValueError("Unknown country")
+    try:
+        while True:
+            url = page.url
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or parsed.netloc != eu.EURAXESS_HOST or parsed.path != "/jobs/search":
+                raise ValueError("Expected EURAXESS search page")
+            if url in visited:
+                raise ValueError("Repeated listing URL")
+            visited.add(url)
+            html = page.content()
+            facets = eu.discover_country_facets(html)
+            country = eu._facet_for_code(facets, country_code)
+            offer = eu.discover_offer_type_facet(html)
+            if not country or not offer:
+                raise ValueError("Missing filter controls")
+            selected = eu._selected_option_values(html, "job_country[]")
+            selected_offer = eu._selected_option_values(html, "offer_type[]")
+            if selected not in ({country}, {country.split(":",1)[1]}) or selected_offer not in ({offer}, {offer.split(":",1)[1]}):
+                raise ValueError("Wrong or inactive filters")
+            batch = eu.parse_listing(html, url)
+            if not batch:
+                raise ValueError("Empty or unrecognized listing")
+            if not any(str(item["id"]) not in items for item in batch):
+                raise ValueError("Repeated listing content")
+            for item in batch:
+                if item.get("listing_country_name") and not eu._country_matches_requested(item["listing_country_name"], country_code):
+                    raise ValueError("Listing country mismatch")
+                if item.get("offer_type") and item["offer_type"] != "JOB":
+                    raise ValueError("Unexpected offer type")
+            for item in batch:
+                items.setdefault(str(item["id"]), item)
+            pages += 1
+            next_url = next_listing_url(html, url)
+            if not next_url:
+                complete, reason = True, "no_next_link"
+                break
+            if max_pages is not None and pages >= max_pages:
+                reason = "configured_page_limit"
+                break
+            eu._assert_filtered_url(next_url, country, offer)
+            time.sleep(pace_seconds)
+            session.get(next_url).raise_for_status()
+    except Exception as exc:
+        reason = f"{type(exc).__name__}: {exc}"
+        session.stopped = True
+
+    records = []
+    detail_failures = 0
+    for item in items.values():
+        meta, detail, failure = {}, None, None
+        status = "NOT_ATTEMPTED"
+        if enrich_detail and not session.stopped:
+            try:
+                time.sleep(pace_seconds)
+                response = session.get(item["url"])
+                response.raise_for_status()
+                meta = eu.parse_detail_metadata(response.text)
+                detail = html_to_text(response.text)
+                status = "PARTIAL" if detail else "UNAVAILABLE"
+            except Exception as exc:
+                session.stopped = True
+                status, failure = "FETCH_FAILED", str(exc)
+                detail_failures += 1
+        elif enrich_detail:
+            detail_failures += 1
+        actual = meta.get("country")
+        if actual and not eu._country_matches_requested(actual, country_code):
+            complete = False
+            reason = "detail_country_mismatch"
+            resolved = item.get("listing_country_code")
+            resolved_name = item.get("listing_country_name")
+        else:
+            resolved, resolved_name = country_code, expected
+        records.append(make_record(
+            source_key=eu.SOURCE_KEY, source_kind="SHARED_AGGREGATOR",
+            provider=eu.PROVIDER, source_job_id=item["id"],
+            listing_url=eu.SEARCH_URL, detail_url=item["url"],
+            title=meta.get("title") or item["title"],
+            institution=meta.get("institution") or None,
+            country_code=resolved, country_name=resolved_name,
+            posted_text=meta.get("posted") or None,
+            deadline_text=meta.get("deadline") or None,
+            full_jd=detail, detail_status=status,
+            detail_failure_reason=failure, source_language="en",
+            source_status="UNKNOWN", raw_extra={"listing_context":item.get("context",""),
+                "filter_transport":"LOCAL_BROWSER_FORM",
+                "requested_country_code":country_code}))
+    return records, {"coverage":"OK" if complete and not detail_failures else "PARTIAL",
+                     "listing_complete":complete, "pages":pages,
+                     "records":len(records), "detail_failures":detail_failures,
+                     "stop_reason":reason}
