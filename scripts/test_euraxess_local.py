@@ -1,6 +1,7 @@
 """Local-only smoke test. Run from repository root with python -m scripts.test_euraxess_local."""
 import argparse
 import json
+import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from src.sources.shared.euraxess_local import collect_filtered
@@ -38,6 +39,7 @@ def apply_filters(page, country_code):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--country", default="ES")
+    parser.add_argument("--countries", help="Comma-separated country codes; requires --auto-filters")
     parser.add_argument("--pages", type=int, default=5)
     parser.add_argument("--details", action="store_true")
     parser.add_argument("--auto-filters", action="store_true")
@@ -45,30 +47,52 @@ def main():
     args = parser.parse_args()
     if args.pages < 0:
         parser.error("--pages must be nonnegative; 0 means all")
+    countries = list(dict.fromkeys(x.strip().upper() for x in
+                    (args.countries or args.country).split(",") if x.strip()))
+    if not countries or any(x not in eu.CODE_TO_COUNTRY_NAME for x in countries):
+        parser.error("Unknown or empty country code")
+    if len(countries) > 1 and not args.auto_filters:
+        parser.error("Multiple countries require --auto-filters")
+    by_id, reports = {}, {}
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=False)
         try:
             page = browser.new_page()
-            response = page.goto("https://euraxess.ec.europa.eu/jobs/search",
-                                 wait_until="domcontentloaded", timeout=60000)
-            if response is None or response.status != 200:
-                raise RuntimeError("Initial page unavailable; stopping")
-            if args.auto_filters:
-                apply_filters(page, args.country.upper())
-            else:
-                print("In the browser select the requested country and Job Offer, then Apply filters.")
-                print("If access is denied, close the browser and stop.")
-                input("Press Enter only after the filtered results are visible: ")
-            records, diagnostics = collect_filtered(
-                page, country_code=args.country.upper(),
-                max_pages=args.pages or None, enrich_detail=args.details)
-            atomic_write(Path(args.output), canonical_bytes(
-                {"records": records, "diagnostics": diagnostics}))
-            print(json.dumps(diagnostics, indent=2))
-            print("Output:", Path(args.output).resolve())
+            for country in countries:
+                try:
+                    if reports:
+                        time.sleep(3)
+                    response = page.goto(eu.SEARCH_URL, wait_until="domcontentloaded", timeout=60000)
+                    if response is None or response.status != 200:
+                        raise RuntimeError("Initial page unavailable; stopping")
+                    if args.auto_filters:
+                        apply_filters(page, country)
+                    else:
+                        print("Select", country, "and Job Offer, then Apply filters.")
+                        input("Press Enter only after filtered results are visible: ")
+                    records, diagnostics = collect_filtered(
+                        page, country_code=country, max_pages=args.pages or None,
+                        enrich_detail=args.details)
+                    for record in records:
+                        by_id.setdefault(record["source_record_id"], record)
+                    reports[country] = diagnostics
+                    if diagnostics.get("session_stopped") or diagnostics["stop_reason"] not in ("no_next_link", "configured_page_limit"):
+                        break
+                except Exception as exc:
+                    reports[country] = {"coverage":"PARTIAL", "listing_complete":False,
+                                        "stop_reason":f"{type(exc).__name__}: {exc}"}
+                    break
+                finally:
+                    atomic_write(Path(args.output), canonical_bytes(
+                        {"records":list(by_id.values()), "diagnostics":reports}))
         finally:
             browser.close()
-    return 0 if records else 1
+    print(json.dumps(reports, indent=2))
+    print("Unique records:", len(by_id))
+    print("Output:", Path(args.output).resolve())
+    return 0 if len(reports) == len(countries) and all(
+        r.get("stop_reason") in ("no_next_link", "configured_page_limit")
+        and not r.get("session_stopped") for r in reports.values()) else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())
