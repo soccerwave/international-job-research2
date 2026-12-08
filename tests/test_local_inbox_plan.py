@@ -45,7 +45,14 @@ class PlannerTests(unittest.TestCase):
         p=self.plan([packet(1,[rec()]),packet(2,[rec(title="Different")])])
         self.assertEqual(p["records"],[])
         self.assertEqual(p["candidate_batch_ids"],[])
-        self.assertEqual(len(p["rejected"]),1)
+        self.assertEqual(len(p["rejected"]),3)
+
+    def test_conflict_quarantines_whole_batches(self):
+        p=self.plan([packet(1,[rec(),rec("2",hour=9)]),
+                     packet(2,[rec(title="Different")]),
+                     packet(3,[rec("2")]),packet(4,[rec("3")])])
+        self.assertEqual(p["records"],[rec("2"),rec("3")])
+        self.assertEqual(p["candidate_batch_ids"],[f"{3:032x}",f"{4:032x}"])
 
     def test_missing_timestamp(self):
         r=rec()
