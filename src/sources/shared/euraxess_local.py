@@ -9,6 +9,22 @@ from . import euraxess as eu
 from .common import make_record, html_to_text, CODE_TO_COUNTRY_NAME
 from .euraxess_local_transport import LocalBrowserSession
 import time
+import re
+from .common import day_iso
+
+
+def listing_metadata(item):
+    context = item.get('context', '')
+    posted = re.search(r'Posted on:\s*(\d{1,2} [A-Za-z]+ \d{4})', context, re.I)
+    deadline = re.search(r'Application Deadline:\s*(\d{1,2} [A-Za-z]+ \d{4})(?:\s*-\s*\d{2}:\d{2}(?:\s*\([^)]*\))?)?', context, re.I)
+    prefix = 'JOB ' + item.get('listing_country_name', '') + ' '
+    institution = None
+    if context.startswith(prefix) and posted:
+        institution = re.sub(r'^EXPIRES SOON\s+', '', context[len(prefix):posted.start()].strip()) or None
+    return {'institution': institution, 'posted': posted.group(1) if posted else None,
+            'deadline': deadline.group(1) if deadline else None,
+            'deadline_raw': deadline.group(0) if deadline else None}
+
 
 def next_filtered_page(html, url, country, offer):
     soup = BeautifulSoup(html, "html.parser")
@@ -92,6 +108,7 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
     records = []
     detail_failures = 0
     for item in items.values():
+        listing = listing_metadata(item)
         meta, detail, failure = {}, None, None
         status = "NOT_ATTEMPTED"
         if enrich_detail and not session.stopped:
@@ -121,15 +138,19 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
             provider=eu.PROVIDER, source_job_id=item["id"],
             listing_url=eu.SEARCH_URL, detail_url=item["url"],
             title=meta.get("title") or item["title"],
-            institution=meta.get("institution") or None,
+            institution=meta.get("institution") or listing["institution"],
             country_code=resolved, country_name=resolved_name,
-            posted_text=meta.get("posted") or None,
-            deadline_text=meta.get("deadline") or None,
+            posted_text=meta.get("posted") if day_iso(meta.get("posted")) else listing["posted"],
+            deadline_text=listing["deadline"] or meta.get("deadline"),
             full_jd=detail, detail_status=status,
             detail_failure_reason=failure, source_language="en",
             source_status="UNKNOWN", raw_extra={"listing_context":item.get("context",""),
                 "filter_transport":"LOCAL_BROWSER_FORM",
-                "requested_country_code":country_code}))
+                "requested_country_code":country_code,
+                "deadline_raw":listing["deadline_raw"], "detail_deadline_raw":meta.get("deadline")}))
+    for record in records:
+        if record["description"]["detail_status"] == "FULL":
+            record["description"]["detail_status"] = "PARTIAL"
     return records, {"coverage":"OK" if complete and not detail_failures else "PARTIAL",
                      "listing_complete":complete, "pages":pages,
                      "records":len(records), "detail_failures":detail_failures,
