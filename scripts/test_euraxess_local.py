@@ -28,7 +28,7 @@ def apply_filters(page, country_code):
     if submit.count() != 1 or not submit.is_visible():
         raise RuntimeError("Apply filters button unavailable")
     with page.expect_navigation(wait_until="domcontentloaded", timeout=60000) as navigation:
-        submit.click(timeout=10000)
+        submit.click(timeout=10000, no_wait_after=True)
     response = navigation.value
     if response is None or response.status != 200:
         raise RuntimeError("Filter submission failed; stopping")
