@@ -3,12 +3,32 @@
 No automated challenge handling, no fallback after denial, no production writes.
 The first page is the result of the ordinary browser filter form.
 """
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin, parse_qsl
+from bs4 import BeautifulSoup
 from . import euraxess as eu
 from .common import make_record, html_to_text, CODE_TO_COUNTRY_NAME
-from .pagination import next_listing_url
 from .euraxess_local_transport import LocalBrowserSession
 import time
+
+def next_filtered_page(html, url, country, offer):
+    soup = BeautifulSoup(html, "html.parser")
+    candidates = set()
+    for a in soup.select("a[href]"):
+        text = " ".join(a.stripped_strings).strip().lower()
+        rel = a.get("rel", [])
+        if text != "next" and "next" not in rel:
+            continue
+        target = urljoin(url, a["href"])
+        parsed = urlparse(target)
+        if parsed.scheme != "https" or parsed.netloc != eu.EURAXESS_HOST or parsed.path != "/jobs/search":
+            continue
+        if not any(k == "page" for k, v in parse_qsl(parsed.query)):
+            continue
+        eu._assert_filtered_url(target, country, offer)
+        candidates.add(target)
+    if len(candidates) > 1:
+        raise ValueError("Ambiguous Next links")
+    return next(iter(candidates), None)
 
 def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                      pace_seconds=3.0):
@@ -55,7 +75,7 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
             for item in batch:
                 items.setdefault(str(item["id"]), item)
             pages += 1
-            next_url = next_listing_url(html, url)
+            next_url = next_filtered_page(html, url, country, offer)
             if not next_url:
                 complete, reason = True, "no_next_link"
                 break
