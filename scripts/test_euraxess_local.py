@@ -4,7 +4,7 @@ import json
 import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from src.sources.shared.euraxess_local import collect_filtered
+from src.sources.shared.euraxess_local import collect_filtered, DetailCache
 from src.sources.shared import euraxess as eu
 from urllib.parse import urlparse
 from src.runtime.local_outbox import atomic_write, canonical_bytes
@@ -42,6 +42,8 @@ def main():
     parser.add_argument("--countries", help="Comma-separated country codes; requires --auto-filters")
     parser.add_argument("--pages", type=int, default=5)
     parser.add_argument("--details", action="store_true")
+    parser.add_argument("--cache", help="Persistent detail cache JSON file")
+    parser.add_argument("--cache-max-age-days", type=int, default=7)
     parser.add_argument("--auto-filters", action="store_true")
     parser.add_argument("--output", default="local-euraxess-test.json")
     args = parser.parse_args()
@@ -53,6 +55,9 @@ def main():
         parser.error("Unknown or empty country code")
     if len(countries) > 1 and not args.auto_filters:
         parser.error("Multiple countries require --auto-filters")
+    if args.cache_max_age_days < 1:
+        parser.error('Cache max age must be positive')
+    cache = DetailCache(args.cache, args.cache_max_age_days) if args.cache else None
     by_id, reports = {}, {}
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=False)
@@ -72,7 +77,7 @@ def main():
                         input("Press Enter only after filtered results are visible: ")
                     records, diagnostics = collect_filtered(
                         page, country_code=country, max_pages=args.pages or None,
-                        enrich_detail=args.details)
+                        enrich_detail=args.details, cache=cache)
                     for record in records:
                         by_id.setdefault(record["source_record_id"], record)
                     reports[country] = diagnostics
