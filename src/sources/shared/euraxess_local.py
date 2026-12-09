@@ -10,6 +10,11 @@ from .common import make_record, html_to_text, CODE_TO_COUNTRY_NAME
 from .euraxess_local_transport import LocalBrowserSession
 import time
 import re
+from datetime import datetime, timezone, timedelta
+from hashlib import sha256
+from src.runtime.local_outbox import atomic_write, canonical_bytes
+import json
+from pathlib import Path
 from .common import day_iso
 
 
@@ -54,8 +59,47 @@ def next_filtered_page(html, url, country, offer):
         raise ValueError("Ambiguous Next links")
     return next(iter(candidates), None)
 
+CACHE_VERSION = 1
+
+class DetailCache:
+    def __init__(self, path, max_age_days=7):
+        self.path = Path(path)
+        self.max_age = timedelta(days=max_age_days)
+        self.entries = {}
+        if self.path.exists():
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if data.get("version") != CACHE_VERSION or not isinstance(data.get("entries"), dict):
+                raise ValueError("Invalid detail cache")
+            self.entries = data["entries"]
+
+    @staticmethod
+    def signature(item):
+        context = re.sub(r"\\bEXPIRES SOON\\b", "", item.get("context", ""))
+        return sha256(canonical_bytes([item["url"], item["title"], " ".join(context.split())])).hexdigest()
+
+    def get(self, item, country):
+        entry = self.entries.get(str(item["id"]))
+        if not entry or entry.get("signature") != self.signature(item) or entry.get("country") != country:
+            return None
+        try:
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(entry["retrieved_at"])
+            if not timedelta(0) <= age < self.max_age or not entry["detail"] or not isinstance(entry["meta"], dict):
+                return None
+            return entry
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def put(self, item, country, meta, detail):
+        entry = {"signature": self.signature(item), "country": country,
+                 "meta": meta, "detail": detail,
+                 "retrieved_at": datetime.now(timezone.utc).isoformat()}
+        self.entries[str(item["id"])] = entry
+        atomic_write(self.path, canonical_bytes({"version": CACHE_VERSION, "entries": self.entries}))
+        return entry
+
+
 def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
-                     pace_seconds=3.0):
+                     pace_seconds=3.0, cache=None):
     if pace_seconds < 1:
         raise ValueError("Minimum navigation interval is one second")
     session = LocalBrowserSession(page)
@@ -115,13 +159,22 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
 
     records = []
     detail_failures = 0
+    cache_hits = detail_requests = 0
     for item in items.values():
         listing = listing_metadata(item)
         meta, detail, failure = {}, None, None
         status = "NOT_ATTEMPTED"
-        if enrich_detail and not session.stopped:
+        cached = cache.get(item, country_code) if cache and enrich_detail else None
+        detail_timestamp = None
+        if cached:
+            meta, detail = cached['meta'], cached['detail']
+            detail_timestamp = cached['retrieved_at']
+            status = 'PARTIAL'
+            cache_hits += 1
+        elif enrich_detail and not session.stopped:
             try:
                 time.sleep(pace_seconds)
+                detail_requests += 1
                 response = session.get(item["url"])
                 response.raise_for_status()
                 meta = eu.parse_detail_metadata(response.text)
@@ -129,6 +182,8 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                 if 'Offer Description' not in detail or 'Job Information' not in detail:
                     raise ValueError('Unrecognized detail content')
                 status = "PARTIAL" if detail else "UNAVAILABLE"
+                if cache and meta.get("country") and eu._country_matches_requested(meta["country"], country_code):
+                    detail_timestamp = cache.put(item, country_code, meta, detail)["retrieved_at"]
             except Exception as exc:
                 session.stopped = True
                 detail = None
@@ -159,10 +214,13 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                 "filter_transport":"LOCAL_BROWSER_FORM",
                 "requested_country_code":country_code,
                 "deadline_raw":listing["deadline_raw"], "detail_deadline_raw":meta.get("deadline")}))
+        if detail_timestamp:
+            records[-1]["description"]["detail_retrieved_at"] = detail_timestamp
     for record in records:
         if record["description"]["detail_status"] == "FULL":
             record["description"]["detail_status"] = "PARTIAL"
     return records, {"coverage":"OK" if complete and not detail_failures else "PARTIAL",
                      "listing_complete":complete, "pages":pages,
                      "records":len(records), "detail_failures":detail_failures,
-                     "stop_reason":reason, "session_stopped":session.stopped}
+                     "stop_reason":reason, "session_stopped":session.stopped,
+                     "cache_hits":cache_hits, "detail_requests":detail_requests}
