@@ -6,6 +6,8 @@ from typing import Any
 
 from src.state.engine import WRITER_ROLE, apply_state, load_state, save_state_atomic
 from src.state.r2_store import R2StateStore
+from src.state.engine import state_sha256
+from src.runtime.local_inbox_ledger import commit_plan
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,7 @@ class FinalizerStateWriter:
         state_path: Path,
         observed_at: str,
         run_id: str,
+        inbox_plan: dict | None = None,
     ) -> StateWriteResult:
         previous = load_state(state_path)
         updated, summary = apply_state(
@@ -38,6 +41,9 @@ class FinalizerStateWriter:
             run_id=run_id,
             writer_role=WRITER_ROLE,
         )
+        if inbox_plan is not None:
+            commit_plan(updated, inbox_plan)
+            summary['state_sha256'] = state_sha256(updated)
         save_state_atomic(state_path, updated)
         return StateWriteResult(
             summary=summary,
