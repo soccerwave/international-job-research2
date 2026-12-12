@@ -7,6 +7,8 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from src.runtime.local_outbox import atomic_write, canonical_bytes
+from src.runtime.local_collection_progress import Progress
+from src.sources.shared.euraxess_local_transport import AccessGuard, LocalAccessStopped
 
 DEFAULT_COUNTRIES = "NL,DE,IE,GB,BE,FR,AT,IT,PT,CZ,PL,LU,ES"
 
@@ -45,11 +47,33 @@ def main():
                 age = now - datetime.fromisoformat(status["completed_at"])
                 if timedelta(0) <= age < timedelta(hours=args.interval_hours):
                     return initial
-        result = run("scripts.test_euraxess_local", "--countries", args.countries,
-                     "--pages", args.pages, "--auto-filters",
-                     "--cache", root / "detail-cache.json", "--output", root / "latest-report.json",
-                     "--outbox", outbox)
+        progress = Progress(root / "progress.json")
+        guard = AccessGuard(root / "access-pause.json")
+        try:
+            guard.check()
+        except LocalAccessStopped as exc:
+            print(exc)
+            return initial
+        result = 0
+        for country in args.countries.split(","):
+            if not progress.due(country, args.interval_hours):
+                continue
+            report = root / ("listing-" + country + ".json")
+            if report.exists():
+                report.unlink()
+            result = run("scripts.test_euraxess_local", "--country", country,
+                         "--pages", args.pages, "--auto-filters", "--guard", guard.path,
+                         "--cache", root / "detail-cache.json", "--output", report, "--outbox", outbox)
+            if report.exists():
+                data = json.loads(report.read_text(encoding="utf-8"))
+                diag = data["diagnostics"].get(country, {})
+                progress.record(country, data["records"], result == 0 and diag.get("listing_complete"))
+            flush()
+            if result:
+                break
         if result == 0:
+            result = run("scripts.enrich_local_queue", "--root", root)
+        if result == 0 and all(not progress.due(c, args.interval_hours) for c in args.countries.split(",")):
             atomic_write(status_path, canonical_bytes({"countries":args.countries,
                 "pages":args.pages,"completed_at":datetime.now(timezone.utc).isoformat()}))
         uploaded = flush()
