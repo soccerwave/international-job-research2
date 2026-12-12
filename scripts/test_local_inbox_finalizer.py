@@ -1,0 +1,49 @@
+"""Rehearse the real central processing path without writing production state.
+
+This is a shadow run, not a consumer acknowledgement. Use a fresh directory.
+"""
+import argparse
+import json
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from src.runtime.local_inbox_store import InboxStore
+from src.runtime.local_inbox_reader import prepare_inbox
+from src.runtime.artifacts import write_shard_bundle
+from src.runtime.contracts import ShardDiagnostic, ShardStatus
+from src.runtime.preprod import run_preprod_finalization
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path("inbox-shadow"))
+    args = parser.parse_args()
+    run_id = "shadow-" + uuid.uuid4().hex
+    root = args.root / run_id
+    now = datetime.now(timezone.utc).isoformat()
+    plan = prepare_inbox(InboxStore.from_env(), committed_ids=set(),
+                         watermarks={}, cutoff=now)
+    records = plan["records"]
+    if not records:
+        print(json.dumps({"status":"NO_RECORDS","rejected":len(plan["rejected"])}))
+        return 2
+    sources = sorted({r["source"]["source_key"] for r in records})
+    shard = "local-delayed-inbox"
+    diagnostic = ShardDiagnostic(shard_id=shard, source_ids=sources,
+        status=ShardStatus.PARTIAL, started_at=now, finished_at=now,
+        elapsed_ms=0, records_observed=len(records), records_emitted=len(records),
+        warnings=["Shadow only; no source completeness or acknowledgement inferred."])
+    write_shard_bundle(root=root, run_id=run_id, shard_id=shard,
+        source_ids=sources, records=records, diagnostic=diagnostic)
+    result = run_preprod_finalization(run_id=run_id, artifact_root=root,
+        output_root=root, observed_at=now, state_backend="LOCAL",
+        state_path=root / "shadow-state.json", expected_shards=[shard])
+    print(json.dumps({"status":result["status"],"input_records":len(records),
+        "candidate_batches":len(plan["candidate_batch_ids"]),
+        "rejected":len(plan["rejected"]),
+        "canonical":result.get("evaluated_records"),
+        "state":result.get("state"),"consistency":result.get("consistency"),
+        "output":str(root)}, indent=2))
+    return 0 if result["status"] in {"PASS","PARTIAL_PASS"} else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())
