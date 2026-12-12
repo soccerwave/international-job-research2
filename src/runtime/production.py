@@ -193,9 +193,14 @@ def run_production_finalization(
     expected_shards: list[str] | tuple[str, ...],
     allow_bootstrap: bool = False,
     strict_release: bool = False,
+    inbox_store=None,
 ) -> dict[str, Any]:
     """Run the accepted Stage 10 core against authoritative production state."""
     assert_production_store(store)
+    if inbox_store is not None and (strict_release or allow_bootstrap):
+        raise ValueError('Delayed inbox is not supported in strict release or bootstrap')
+    if inbox_store is not None and inbox_store.bucket == store.bucket:
+        raise ValueError('Inbox must use a separate bucket')
     state_before = store.load_current(allow_missing=True)
     if not state_before.exists and not allow_bootstrap:
         raise RuntimeError(
@@ -234,6 +239,8 @@ def run_production_finalization(
         r2_store=store,
         allow_bootstrap=allow_bootstrap,
         expected_shards=expected_shards,
+        inbox_store=inbox_store,
+        inbox_previous_state=state_before.state if inbox_store is not None else None,
     )
     if (core.get("persistence") or {}).get("current_key") != PRODUCTION_STATE_KEY:
         raise RuntimeError("Production finalizer did not publish to the authoritative state key")
