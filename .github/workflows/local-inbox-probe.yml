@@ -23,3 +23,28 @@ jobs:
       - run: python -m unittest discover -s tests -p 'test_stage10*.py' -v
       - run: python scripts/verify_stage7_freeze.py && python scripts/verify_stage9_freeze.py
       - run: python scripts/verify_stage8_freeze.py && python scripts/verify_stage10_freeze.py
+  live-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LOCAL_INBOX_BUCKET: ${{ vars.LOCAL_INBOX_BUCKET }}
+      LOCAL_INBOX_R2_ENDPOINT: ${{ vars.LOCAL_INBOX_R2_ENDPOINT }}
+      LOCAL_INBOX_ACCESS_KEY_ID: ${{ secrets.LOCAL_INBOX_ACCESS_KEY_ID }}
+      LOCAL_INBOX_SECRET_ACCESS_KEY: ${{ secrets.LOCAL_INBOX_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -r requirements-cloud.txt
+      - name: Validate real inbox read without state mutation
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timezone
+          from src.runtime.local_inbox_store import InboxStore
+          from src.runtime.local_inbox_reader import prepare_inbox
+          plan = prepare_inbox(InboxStore.from_env(), committed_ids=set(), watermarks={}, cutoff=datetime.now(timezone.utc).isoformat())
+          print({"records": len(plan["records"]), "batches": len(plan["candidate_batch_ids"]), "rejected": len(plan["rejected"])})
+          assert plan["records"] and not plan["rejected"]
+          PY
