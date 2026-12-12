@@ -46,6 +46,7 @@ def main():
     parser.add_argument("--cache-max-age-days", type=int, default=7)
     parser.add_argument("--auto-filters", action="store_true")
     parser.add_argument("--output", default="local-euraxess-test.json")
+    parser.add_argument("--outbox", type=Path, help="Optional local pending batch directory")
     args = parser.parse_args()
     if args.pages < 0:
         parser.error("--pages must be nonnegative; 0 means all")
@@ -92,6 +93,11 @@ def main():
                         {"records":list(by_id.values()), "diagnostics":reports}))
         finally:
             browser.close()
+    if args.outbox and by_id:
+        from scripts.local_inbox_cli import stage_report
+        pending = stage_report({"records":list(by_id.values()), "diagnostics":reports},
+                               args.outbox, "euraxess", set(countries))
+        print("Pending batch:", pending)
     print(json.dumps(reports, indent=2))
     print("Unique records:", len(by_id))
     print("Output:", Path(args.output).resolve())
