@@ -8,8 +8,10 @@ from src.sources.shared.euraxess_local import collect_filtered, DetailCache
 from src.sources.shared import euraxess as eu
 from urllib.parse import urlparse
 from src.runtime.local_outbox import atomic_write, canonical_bytes
+from src.sources.shared.euraxess_local_transport import AccessGuard
 
-def apply_filters(page, country_code):
+def apply_filters(page, country_code, guard=None):
+    if guard: guard.check()
     html = page.content()
     country = eu._facet_for_code(eu.discover_country_facets(html), country_code)
     offer = eu.discover_offer_type_facet(html)
@@ -31,6 +33,7 @@ def apply_filters(page, country_code):
     with page.expect_navigation(wait_until="domcontentloaded", timeout=60000) as navigation:
         submit.click(timeout=10000, no_wait_after=True)
     response = navigation.value
+    if guard: guard.observe(response)
     if response is None or response.status != 200:
         raise RuntimeError("Filter submission failed; stopping")
     eu._assert_filtered_url(page.url, country, offer)
@@ -46,6 +49,7 @@ def main():
     parser.add_argument("--cache-max-age-days", type=int, default=7)
     parser.add_argument("--auto-filters", action="store_true")
     parser.add_argument("--output", default="local-euraxess-test.json")
+    parser.add_argument("--guard", type=Path, help="Persistent source access pause file")
     parser.add_argument("--outbox", type=Path, help="Optional local pending batch directory")
     args = parser.parse_args()
     if args.pages < 0:
@@ -59,6 +63,8 @@ def main():
     if args.cache_max_age_days < 1:
         parser.error('Cache max age must be positive')
     cache = DetailCache(args.cache, args.cache_max_age_days) if args.cache else None
+    guard = AccessGuard(args.guard) if args.guard else None
+    if guard: guard.check()
     by_id, reports = {}, {}
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=False)
@@ -68,17 +74,19 @@ def main():
                 try:
                     if reports:
                         time.sleep(3)
+                    if guard: guard.check()
                     response = page.goto(eu.SEARCH_URL, wait_until="domcontentloaded", timeout=60000)
+                    if guard: guard.observe(response)
                     if response is None or response.status != 200:
                         raise RuntimeError("Initial page unavailable; stopping")
                     if args.auto_filters:
-                        apply_filters(page, country)
+                        apply_filters(page, country, guard)
                     else:
                         print("Select", country, "and Job Offer, then Apply filters.")
                         input("Press Enter only after filtered results are visible: ")
                     records, diagnostics = collect_filtered(
                         page, country_code=country, max_pages=args.pages or None,
-                        enrich_detail=args.details, cache=cache)
+                        enrich_detail=args.details, cache=cache, guard=guard)
                     for record in records:
                         by_id.setdefault(record["source_record_id"], record)
                     reports[country] = diagnostics
