@@ -46,7 +46,7 @@ def main():
                 if timedelta(0) <= age < timedelta(hours=args.interval_hours):
                     return initial
         result = run("scripts.test_euraxess_local", "--countries", args.countries,
-                     "--pages", args.pages, "--details", "--auto-filters",
+                     "--pages", args.pages, "--auto-filters",
                      "--cache", root / "detail-cache.json", "--output", root / "latest-report.json",
                      "--outbox", outbox)
         if result == 0:
