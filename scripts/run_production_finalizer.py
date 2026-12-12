@@ -28,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-root", default="artifacts")
     parser.add_argument("--observed-at", default=None)
     parser.add_argument("--allow-bootstrap", action="store_true")
+    parser.add_argument("--local-inbox", action="store_true", help="Opt-in delayed inbox integration")
     parser.add_argument(
         "--strict-release",
         action="store_true",
@@ -48,6 +49,10 @@ def main() -> int:
     output_root = Path(args.output_root)
     artifact_root = Path(args.artifact_root)
     store = R2StateStore.from_env(prefix="")
+    inbox = None
+    if args.local_inbox:
+        from src.runtime.local_inbox_store import InboxStore
+        inbox = InboxStore.from_env()
     result = run_production_finalization(
         run_id=args.run_id,
         artifact_root=artifact_root,
@@ -57,6 +62,7 @@ def main() -> int:
         expected_shards=PRODUCTION_SHARD_IDS,
         allow_bootstrap=args.allow_bootstrap,
         strict_release=args.strict_release,
+        inbox_store=inbox,
     )
     result["run_observability"] = collect_run_observability(
         run_id=args.run_id,
