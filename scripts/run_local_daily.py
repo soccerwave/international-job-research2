@@ -45,8 +45,8 @@ def main():
             status = json.loads(status_path.read_text(encoding="utf-8"))
             if status["countries"] == args.countries and status["pages"] == args.pages:
                 age = now - datetime.fromisoformat(status["completed_at"])
-                if timedelta(0) <= age < timedelta(hours=args.interval_hours):
-                    return initial
+                # Listing checkpoints govern refresh; enrichment remains independent.
+                pass
         progress = Progress(root / "progress.json")
         guard = AccessGuard(root / "access-pause.json")
         try:
