@@ -184,6 +184,11 @@ jobs:
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       R2_BUCKET: ${{ vars.R2_BUCKET }}
       R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+      LOCAL_INBOX_ENABLED: ${{ vars.LOCAL_INBOX_ENABLED }}
+      LOCAL_INBOX_BUCKET: ${{ vars.LOCAL_INBOX_BUCKET }}
+      LOCAL_INBOX_R2_ENDPOINT: ${{ vars.LOCAL_INBOX_R2_ENDPOINT }}
+      LOCAL_INBOX_ACCESS_KEY_ID: ${{ secrets.LOCAL_INBOX_ACCESS_KEY_ID }}
+      LOCAL_INBOX_SECRET_ACCESS_KEY: ${{ secrets.LOCAL_INBOX_SECRET_ACCESS_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_IDS }}
       TELEGRAM_SEND_REPORT_ALWAYS: ${{ vars.TELEGRAM_SEND_REPORT_ALWAYS }}
@@ -239,6 +244,7 @@ jobs:
           args=()
           if [ "$BOOTSTRAP" = "true" ]; then args+=(--allow-bootstrap); fi
           if [ "$RELEASE_ACCEPTANCE" = "true" ]; then args+=(--strict-release); fi
+          if [ "${LOCAL_INBOX_ENABLED:-}" = "true" ] && [ "$BOOTSTRAP" != "true" ] && [ "$RELEASE_ACCEPTANCE" != "true" ]; then args+=(--local-inbox); fi
           python scripts/run_production_finalizer.py \
             --run-id "$PRODUCTION_RUN_ID" \
             "${args[@]}" \
