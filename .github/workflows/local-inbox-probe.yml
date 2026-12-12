@@ -16,3 +16,5 @@ jobs:
       - run: python -m unittest discover -s tests -p test_local_delayed_inbox.py -v
       - run: python -m unittest discover -s tests -p test_local_inbox_plan.py -v
       - run: python -m unittest discover -s tests -p test_local_inbox_commit.py -v
+      - run: python -m unittest discover -s tests -p test_local_inbox_admission.py -v
+      - run: python -m compileall -q src/runtime scripts/run_production_finalizer.py scripts/test_local_inbox_finalizer.py
