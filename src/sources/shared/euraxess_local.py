@@ -99,10 +99,10 @@ class DetailCache:
 
 
 def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
-                     pace_seconds=3.0, cache=None):
+                     pace_seconds=3.0, cache=None, guard=None):
     if pace_seconds < 1:
         raise ValueError("Minimum navigation interval is one second")
-    session = LocalBrowserSession(page)
+    session = LocalBrowserSession(page, guard=guard)
     items = {}
     visited = set()
     pages = 0
@@ -165,7 +165,7 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
         listing = listing_metadata(item)
         meta, detail, failure = {}, None, None
         status = "NOT_ATTEMPTED"
-        cached = cache.get(item, country_code) if cache and enrich_detail else None
+        cached = cache.get(item, country_code) if cache else None
         detail_timestamp = None
         if cached:
             meta, detail = cached['meta'], cached['detail']
