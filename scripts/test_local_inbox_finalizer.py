@@ -1,6 +1,7 @@
 """Rehearse the real central processing path without writing production state.
 
-This is a shadow run, not a consumer acknowledgement. Use a fresh directory.
+This is a shadow run, not a production acknowledgement. Reuse root for replay tests.
+Run serially; no concurrent writers.
 """
 import argparse
 import json
@@ -12,6 +13,8 @@ from src.runtime.local_inbox_reader import prepare_inbox
 from src.runtime.artifacts import write_shard_bundle
 from src.runtime.contracts import ShardDiagnostic, ShardStatus
 from src.runtime.preprod import run_preprod_finalization
+from src.state.engine import load_state
+from src.runtime.local_inbox_ledger import ledger_inputs
 
 def main():
     parser = argparse.ArgumentParser()
@@ -20,12 +23,15 @@ def main():
     run_id = "shadow-" + uuid.uuid4().hex
     root = args.root / run_id
     now = datetime.now(timezone.utc).isoformat()
-    plan = prepare_inbox(InboxStore.from_env(), committed_ids=set(),
-                         watermarks={}, cutoff=now)
+    state_path = args.root / "shadow-state.json"
+    committed, watermarks = ledger_inputs(load_state(state_path))
+    plan = prepare_inbox(InboxStore.from_env(), committed_ids=committed,
+                         watermarks=watermarks, cutoff=now)
     records = plan["records"]
     if not records:
-        print(json.dumps({"status":"NO_RECORDS","rejected":len(plan["rejected"])}))
-        return 2
+        print(json.dumps({"status":"NO_NEW_RECORDS","rejected":len(plan["rejected"]),
+                          "committed_batches":len(committed), "candidate_batches":len(plan["candidate_batch_ids"])}))
+        return 0 if not plan["rejected"] and not plan["candidate_batch_ids"] else 2
     sources = sorted({r["source"]["source_key"] for r in records})
     shard = "local-delayed-inbox"
     diagnostic = ShardDiagnostic(shard_id=shard, source_ids=sources,
@@ -36,7 +42,7 @@ def main():
         source_ids=sources, records=records, diagnostic=diagnostic)
     result = run_preprod_finalization(run_id=run_id, artifact_root=root,
         output_root=root, observed_at=now, state_backend="LOCAL",
-        state_path=root / "shadow-state.json", expected_shards=[shard])
+        state_path=state_path, expected_shards=[shard], inbox_plan=plan)
     print(json.dumps({"status":result["status"],"input_records":len(records),
         "candidate_batches":len(plan["candidate_batch_ids"]),
         "rejected":len(plan["rejected"]),
