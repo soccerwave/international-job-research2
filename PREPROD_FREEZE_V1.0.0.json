@@ -1,7 +1,7 @@
 {
   "preprod_contract_version": "PREPROD_RC1_CONTRACT_V1.0.0",
   "pipeline_stage": "V0.10_PREPROD_RC1",
-  "status": "ACCEPTED",
+  "status": "EXPERIMENTAL_REVISION",
   "accepted_on": "2026-09-04",
   "strict_acceptance_run_id": 33920081869,
   "strict_acceptance_commit": "cc9452bbb1fc4e8443116c0bee85b50f6848fb3f",
@@ -87,7 +87,7 @@
     "src/runtime/canonicalizer.py": "cb440faef577fdff2e129aaba0dc4d9cef1be20b",
     "src/runtime/canonicalizer_fast.py": "931e05e7fa6c8b79adc4b60e21232f48bdd6274e",
     "src/runtime/canonicalizer_legacy.py": "d2e3bc6fa7fafa853453da3952e0ce5d3b839c12",
-    "src/runtime/preprod.py": "f2c7a0ade90efae56f208fb93112831b2ccfb2d9",
+    "src/runtime/preprod.py": "385379da045ecb6333a053213e7123209e0bc431",
     "src/runtime/state_projection.py": "4db2dfd0604b6a69fcbcbe8ded2a731e438c709f",
     "src/runtime/live_shards.py": "5dc151c8078f4c3bdbb9b00cba97b6d32cab47c5",
     "scripts/run_stage10_live_shard.py": "bcfcd6753dfdc3314f3228efd49522def0556158",
@@ -98,5 +98,12 @@
     "tests/test_stage10_live_shards.py": "93b9f56e1db6fda5c1fbe67cb0afdf202f73fddb",
     "docs/runtime/PREPROD_RC1_CONTRACT.md": "57de791fa74d26148afb7e2ad19d49222d79e0a6",
     "scripts/verify_stage10_freeze.py": "2df5bd235d977a6ead19ec0c8cf417f6d091953e"
+  },
+  "local_inbox_revision": {
+    "status": "EXPERIMENTAL_REGRESSION_PASSED_NOT_LIVE_ACCEPTED",
+    "regression_run_id": 48973375822,
+    "previous_protected_blobs": {
+      "src/runtime/preprod.py": "f2c7a0ade90efae56f208fb93112831b2ccfb2d9"
+    }
   }
 }
