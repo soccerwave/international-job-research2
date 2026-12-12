@@ -74,7 +74,11 @@ class Stage8R2Tests(unittest.TestCase):
         state = next_state(empty_state())
         compact = compact_state_bytes(state)
         pretty = state_bytes(state)
-        self.assertEqual(json.loads(compact.decode("utf-8")), json.loads(pretty.decode("utf-8")))
+        expected = json.loads(pretty.decode("utf-8"))
+        for entry in expected["jobs"].values():
+            entry["last_snapshot"].pop("evaluation_dimensions", None)
+        self.assertEqual(json.loads(compact.decode("utf-8")), expected)
+        self.assertIn("evaluation_dimensions", next(iter(state["jobs"].values()))["last_snapshot"])
         self.assertLess(len(compact), len(pretty))
 
     def test_bootstrap_uses_create_only_and_verifies(self):
