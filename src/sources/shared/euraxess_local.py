@@ -159,6 +159,7 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
 
     records = []
     detail_failures = 0
+    first_detail_failure = None
     cache_hits = detail_requests = 0
     for item in items.values():
         listing = listing_metadata(item)
@@ -189,6 +190,7 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                 detail = None
                 status, failure = "FETCH_FAILED", str(exc)
                 detail_failures += 1
+                first_detail_failure = {"job_id": str(item["id"]), "error_type": type(exc).__name__, "reason": str(exc)[:500]}
         elif enrich_detail:
             detail_failures += 1
         actual = meta.get("country")
@@ -223,4 +225,5 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                      "listing_complete":complete, "pages":pages,
                      "records":len(records), "detail_failures":detail_failures,
                      "stop_reason":reason, "session_stopped":session.stopped,
-                     "cache_hits":cache_hits, "detail_requests":detail_requests}
+                     "cache_hits":cache_hits, "detail_requests":detail_requests,
+                     "first_detail_failure":first_detail_failure}
