@@ -74,7 +74,7 @@ class DetailCache:
 
     @staticmethod
     def signature(item):
-        context = re.sub(r"\\bEXPIRES SOON\\b", "", item.get("context", ""))
+        context = re.sub(r"\bEXPIRES SOON\b", "", item.get("context", ""))
         return sha256(canonical_bytes([item["url"], item["title"], " ".join(context.split())])).hexdigest()
 
     def get(self, item, country):
