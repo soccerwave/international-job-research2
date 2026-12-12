@@ -134,6 +134,7 @@ def persist_preprod_state(
     state_path: Path | None = None,
     r2_store: R2StateStore | None = None,
     allow_bootstrap: bool = False,
+    inbox_plan: dict | None = None,
 ):
     """Persist Stage 10 state through a collision-safe identity projection."""
     projected, projection_summary = build_state_identity_projection(records)
@@ -147,8 +148,11 @@ def persist_preprod_state(
             state_path=state_path,
             observed_at=observed_at,
             run_id=run_id,
+            inbox_plan=inbox_plan,
         )
     elif backend == "R2":
+        if inbox_plan is not None:
+            raise ValueError("Inbox commit is local-only during shadow testing")
         if r2_store is None:
             raise ValueError("r2_store is required for R2 state backend")
         state_result = FinalizerStateWriter.persist_r2(
@@ -271,6 +275,7 @@ def run_preprod_finalization(
     r2_store: R2StateStore | None = None,
     allow_bootstrap: bool = False,
     expected_shards: list[str] | tuple[str, ...] | None = None,
+    inbox_plan: dict | None = None,
 ) -> dict[str, Any]:
     """Run the Stage 10 central path after immutable shards have finished."""
     present_shards = _present_shards(run_id=run_id, artifact_root=artifact_root)
@@ -325,6 +330,7 @@ def run_preprod_finalization(
         state_path=state_path,
         r2_store=r2_store,
         allow_bootstrap=allow_bootstrap,
+        inbox_plan=inbox_plan,
     )
 
     payload = build_reporting_payload(
