@@ -63,6 +63,8 @@ class FinalizerStateWriter:
         observed_at: str,
         run_id: str,
         allow_bootstrap: bool = False,
+        inbox_plan: dict | None = None,
+        expected_generation: int | None = None,
     ) -> StateWriteResult:
         loaded = store.load_current(allow_missing=True)
         if not loaded.exists and not allow_bootstrap:
@@ -80,6 +82,11 @@ class FinalizerStateWriter:
             run_id=run_id,
             writer_role=WRITER_ROLE,
         )
+        if inbox_plan is not None:
+            if expected_generation is None or loaded.state['generation'] != expected_generation:
+                raise RuntimeError('Inbox plan state generation changed; replan before commit')
+            commit_plan(updated, inbox_plan)
+            summary['state_sha256'] = state_sha256(updated)
         published = store.publish(updated, expected_etag=loaded.etag, run_id=run_id)
         return StateWriteResult(
             summary=summary,
