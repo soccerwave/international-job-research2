@@ -12,33 +12,65 @@ from src.runtime.local_outbox import atomic_write, canonical_bytes
 import json
 import time
 
-def cooldown_until(value, now=None):
-    now = now or datetime.now(timezone.utc)
-    minimum = now + timedelta(hours=24)
+def retry_after_until(value, now):
     try:
-        until = now + timedelta(seconds=int(value)) if str(value).isdigit() else parsedate_to_datetime(value)
-        return max(minimum, until.astimezone(timezone.utc))
-    except (ValueError, TypeError, OverflowError):
-        return minimum
+        value = value.strip()
+        if value.isascii() and value.isdigit():
+            return now + timedelta(seconds=int(value))
+        until = parsedate_to_datetime(value)
+        if until.tzinfo is None or until < now:
+            return None
+        return until.astimezone(timezone.utc)
+    except (AttributeError, ValueError, TypeError, OverflowError):
+        return None
+
+def cooldown_until(value, now=None, strikes=1):
+    now = now or datetime.now(timezone.utc)
+    announced = retry_after_until(value, now)
+    if announced is not None:
+        return announced
+    return now + timedelta(hours=min(24, 2 ** min(5, max(0, strikes - 1))))
 
 class AccessGuard:
     def __init__(self, path):
         self.path = Path(path)
+
+    def load(self):
+        return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+
     def check(self):
-        if self.path.exists():
-            info = json.loads(self.path.read_text(encoding="utf-8"))
-            if info.get("manual_review") or datetime.now(timezone.utc) < datetime.fromisoformat(info["until"]):
-                raise LocalAccessStopped("Persistent access pause; no network request made")
+        info = self.load()
+        if info.get("manual_review") or (info.get("until") and datetime.now(timezone.utc) < datetime.fromisoformat(info["until"])):
+            raise LocalAccessStopped("Persistent access pause; no network request made")
+
     def before_request(self):
         self.check()
         time.sleep(15)
         self.check()
+        info = self.load()
+        info["requests_since_limit"] = info.get("requests_since_limit", 0) + 1
+        atomic_write(self.path, canonical_bytes(info))
 
     def observe(self, response):
-        if response is not None and response.status in (401,403,429):
-            until = cooldown_until(response.headers.get("retry-after"))
-            atomic_write(self.path, canonical_bytes({"status":response.status,"until":until.isoformat(),"manual_review":response.status != 429}))
-            raise LocalAccessStopped(f"HTTP {response.status}; stopping until {until.isoformat()}")
+        if response is None or response.status not in (401,403,429):
+            return
+        now = datetime.now(timezone.utc)
+        info = self.load()
+        previous = info.get("received_at")
+        recent = False
+        if previous:
+            recent = now - datetime.fromisoformat(previous) < timedelta(days=7)
+        strikes = info.get("strikes", 1) + 1 if recent and info.get("status") == 429 else 1
+        raw = response.headers.get("retry-after")
+        announced = retry_after_until(raw, now)
+        until = cooldown_until(raw, now, strikes)
+        event = {"status":response.status,"received_at":now.isoformat(),
+                 "retry_after_raw":raw,"policy":"SERVER_RETRY_AFTER" if announced is not None else "LOCAL_BACKOFF",
+                 "until":until.isoformat(),"manual_review":response.status != 429,
+                 "strikes":strikes,"requests_since_limit":info.get("requests_since_limit",0)}
+        history = info.get("history", []) + [event]
+        atomic_write(self.path, canonical_bytes({**event,"requests_since_limit":0,"history":history[-100:]}))
+        raise LocalAccessStopped(f"HTTP {response.status}; stopping until {until.isoformat()}; Retry-After={raw!r}; policy={event['policy']}")
 
 
 class LocalAccessStopped(RuntimeError):
