@@ -16,13 +16,14 @@ class InboxStore:
     @classmethod
     def from_env(cls):
         import boto3
+        from botocore.config import Config
         endpoint = os.environ["LOCAL_INBOX_R2_ENDPOINT"]
         if not endpoint.startswith("https://"):
             raise ValueError("HTTPS required")
         client = boto3.client("s3", endpoint_url=endpoint,
             aws_access_key_id=os.environ["LOCAL_INBOX_ACCESS_KEY_ID"],
             aws_secret_access_key=os.environ["LOCAL_INBOX_SECRET_ACCESS_KEY"],
-            region_name="auto")
+            region_name="auto", config=Config(connect_timeout=5, read_timeout=15, retries={"total_max_attempts": 1}))
         return cls(client, os.environ["LOCAL_INBOX_BUCKET"], os.environ["R2_BUCKET"])
 
     def put_verified(self, key, payload):
