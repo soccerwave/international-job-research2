@@ -61,12 +61,14 @@ def main():
             print(exc)
             return initial
         result = 0
-        for country in args.countries.split(","):
+        for country in progress.ordered_due(args.countries.split(","), args.interval_hours):
             if not progress.due(country, args.interval_hours):
                 continue
             report = root / ("listing-" + country + ".json")
+            # Preserve last report until replacement is durable.
             if report.exists():
-                report.unlink()
+                backup = report.with_suffix(".previous.json")
+                os.replace(report, backup)
             result = run("scripts.test_euraxess_local", "--country", country,
                          "--pages", args.pages, "--auto-filters", "--guard", guard.path,
                          "--cache", root / "detail-cache.json", "--output", report, "--outbox", outbox)
