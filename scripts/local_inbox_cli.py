@@ -38,14 +38,19 @@ def main():
         path = stage_report(report, args.root, "euraxess", countries)
         print("Pending:", path)
         return 0
+    paths = sorted((args.root / "pending").glob("*.json"))
+    if not paths:
+        return 0
     store = InboxStore.from_env()
     failed = 0
-    for path in sorted((args.root / "pending").glob("*.json")):
+    for path in paths:
         try:
             print("Verified:", flush_one(path, store))
         except Exception as exc:
             failed += 1
             print("Preserved pending:", path.name, type(exc).__name__)
+            print("Upload stopped; remaining batches preserved for next run.")
+            break
     return 1 if failed else 0
 
 if __name__ == "__main__":
