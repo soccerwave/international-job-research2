@@ -99,13 +99,15 @@ class DetailCache:
 
 
 def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
-                     pace_seconds=3.0, cache=None, guard=None):
+                     pace_seconds=15.0, cache=None, guard=None, checkpoint=None, resume=False):
     if pace_seconds < 1:
         raise ValueError("Minimum navigation interval is one second")
     session = LocalBrowserSession(page, guard=guard)
     items = {}
     visited = set()
     pages = 0
+    next_url = None
+    last_valid_url = None
     complete = False
     reason = "unknown"
     expected = CODE_TO_COUNTRY_NAME.get(country_code)
@@ -144,6 +146,9 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                 items.setdefault(str(item["id"]), item)
             pages += 1
             next_url = next_filtered_page(html, url, country, offer)
+            last_valid_url = url
+            if checkpoint:
+                atomic_write(checkpoint, canonical_bytes({"country":country_code,"last_url":url,"next_url":next_url,"saved_at":datetime.now(timezone.utc).isoformat(),"items":list(items.values())}))
             if not next_url:
                 complete, reason = True, "no_next_link"
                 break
@@ -221,8 +226,8 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
     for record in records:
         if record["description"]["detail_status"] == "FULL":
             record["description"]["detail_status"] = "PARTIAL"
-    return records, {"coverage":"OK" if complete and not detail_failures else "PARTIAL",
-                     "listing_complete":complete, "pages":pages,
+    return records, {"coverage":"OK" if complete and not resume and not detail_failures else "PARTIAL",
+                     "listing_complete":complete and not resume, "segment_complete":complete, "resumed":resume, "next_url":next_url, "last_valid_url":last_valid_url, "pages":pages,
                      "records":len(records), "detail_failures":detail_failures,
                      "stop_reason":reason, "session_stopped":session.stopped,
                      "cache_hits":cache_hits, "detail_requests":detail_requests,
