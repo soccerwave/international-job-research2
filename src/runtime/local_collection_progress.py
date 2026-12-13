@@ -28,8 +28,13 @@ class Progress:
         self.save()
 
     def ordered_due(self, countries, hours=24):
+        attempts = self.data.get("attempts", {})
         return sorted((c for c in countries if self.due(c, hours)),
-                      key=lambda c: self.data["countries"].get(c, ""))
+                      key=lambda c: (c in self.data["countries"], attempts.get(c, "")))
+
+    def attempted(self, country):
+        self.data.setdefault("attempts", {})[country] = datetime.now(timezone.utc).isoformat()
+        self.save()
 
     def pending(self, limit):
         return sorted(self.data["queue"].values(), key=lambda r: (r["dates"].get("deadline_at") or "9999", r["source"]["retrieved_at"]))[:limit]
