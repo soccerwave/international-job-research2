@@ -10,6 +10,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from src.runtime.local_outbox import atomic_write, canonical_bytes
 import json
+import time
 
 def cooldown_until(value, now=None):
     now = now or datetime.now(timezone.utc)
@@ -28,6 +29,11 @@ class AccessGuard:
             info = json.loads(self.path.read_text(encoding="utf-8"))
             if info.get("manual_review") or datetime.now(timezone.utc) < datetime.fromisoformat(info["until"]):
                 raise LocalAccessStopped("Persistent access pause; no network request made")
+    def before_request(self):
+        self.check()
+        time.sleep(15)
+        self.check()
+
     def observe(self, response):
         if response is not None and response.status in (401,403,429):
             until = cooldown_until(response.headers.get("retry-after"))
@@ -62,7 +68,7 @@ class LocalBrowserSession:
             pairs.extend(params.items() if isinstance(params, dict) else params)
             url = urlunparse(parsed._replace(query=urlencode(pairs, doseq=True)))
         try:
-            if self.guard: self.guard.check()
+            if self.guard: self.guard.before_request()
             response = self.page.goto(url, wait_until="domcontentloaded",
                                       timeout=self.timeout_ms)
             if response is None:
