@@ -64,7 +64,7 @@ def main():
         result = 0
         remaining = args.listing_budget
         for country in progress.ordered_due(args.countries.split(","), args.interval_hours):
-            if remaining <= 0:
+            if remaining < 3:
                 break
             if not progress.due(country, args.interval_hours):
                 continue
@@ -77,6 +77,7 @@ def main():
                 break
             cap = min(args.pages or remaining - 2, remaining - 2)
             remaining -= 2
+            progress.attempted(country)
             result = run("scripts.test_euraxess_local", "--country", country,
                          "--pages", cap, "--auto-filters", "--guard", guard.path,
                          "--checkpoint", root / ("cursor-" + country + ".json"),
@@ -86,8 +87,11 @@ def main():
                 diag = data["diagnostics"].get(country, {})
                 remaining -= max(1, int(diag.get("pages", cap)))
                 progress.record(country, data["records"], result == 0 and diag.get("listing_complete"))
-                if diag.get("segment_complete"):
+                if result == 0 and diag.get("segment_complete"):
                     (root / ("cursor-" + country + ".json")).unlink(missing_ok=True)
+                    if diag.get("resumed"):
+                        progress.data.setdefault("segmented_completed", {})[country] = datetime.now(timezone.utc).isoformat()
+                        progress.save()
             flush()
             if result:
                 break
