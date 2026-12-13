@@ -6,9 +6,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from src.sources.shared.euraxess_local import collect_filtered, DetailCache
 from src.sources.shared import euraxess as eu
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qsl
 from src.runtime.local_outbox import atomic_write, canonical_bytes
-from src.sources.shared.euraxess_local_transport import AccessGuard
+from src.sources.shared.euraxess_local_transport import AccessGuard, LocalBrowserSession
 
 def apply_filters(page, country_code, guard=None):
     if guard: guard.check()
@@ -49,9 +49,12 @@ def main():
     parser.add_argument("--cache-max-age-days", type=int, default=7)
     parser.add_argument("--auto-filters", action="store_true")
     parser.add_argument("--output", default="local-euraxess-test.json")
+    parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--guard", type=Path, help="Persistent source access pause file")
     parser.add_argument("--outbox", type=Path, help="Optional local pending batch directory")
     args = parser.parse_args()
+    if args.checkpoint and (args.countries or args.details or not args.auto_filters):
+        parser.error('Checkpoint requires single-country automatic listing mode')
     if args.pages < 0:
         parser.error("--pages must be nonnegative; 0 means all")
     countries = list(dict.fromkeys(x.strip().upper() for x in
@@ -84,9 +87,23 @@ def main():
                     else:
                         print("Select", country, "and Job Offer, then Apply filters.")
                         input("Press Enter only after filtered results are visible: ")
+                    resumed = False
+                    if args.checkpoint and args.checkpoint.exists():
+                        saved = json.loads(args.checkpoint.read_text(encoding='utf-8'))
+                        if saved['country'] != country:
+                            raise ValueError('Checkpoint country mismatch')
+                        target = saved.get('next_url')
+                        if target:
+                            html = page.content()
+                            facet = eu._facet_for_code(eu.discover_country_facets(html), country)
+                            offer = eu.discover_offer_type_facet(html)
+                            eu._assert_filtered_url(target, facet, offer)
+                            time.sleep(15)
+                            LocalBrowserSession(page, guard=guard).get(target).raise_for_status()
+                            resumed = True
                     records, diagnostics = collect_filtered(
                         page, country_code=country, max_pages=args.pages or None,
-                        enrich_detail=args.details, cache=cache, guard=guard)
+                        enrich_detail=args.details, cache=cache, guard=guard, checkpoint=args.checkpoint, resume=resumed)
                     for record in records:
                         by_id.setdefault(record["source_record_id"], record)
                     reports[country] = diagnostics
