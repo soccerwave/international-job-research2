@@ -75,8 +75,9 @@ def main():
                 os.replace(report, backup)
             if remaining < 3:
                 break
-            cap = min(args.pages or remaining - 2, remaining - 2)
-            remaining -= 2
+            # Two setup navigations plus one per resumed page, conservatively reserve all.
+            cap = min(args.pages or remaining - 2, remaining - 2, 8)
+            remaining -= 2 + cap
             progress.attempted(country)
             result = run("scripts.test_euraxess_local", "--country", country,
                          "--pages", cap, "--auto-filters", "--guard", guard.path,
@@ -85,7 +86,6 @@ def main():
             if report.exists():
                 data = json.loads(report.read_text(encoding="utf-8"))
                 diag = data["diagnostics"].get(country, {})
-                remaining -= max(1, int(diag.get("pages", cap)))
                 progress.record(country, data["records"], result == 0 and diag.get("listing_complete"))
                 if result == 0 and diag.get("segment_complete"):
                     (root / ("cursor-" + country + ".json")).unlink(missing_ok=True)
