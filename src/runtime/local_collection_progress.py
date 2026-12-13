@@ -27,6 +27,10 @@ class Progress:
             self.data["countries"][country] = datetime.now(timezone.utc).isoformat()
         self.save()
 
+    def ordered_due(self, countries, hours=24):
+        return sorted((c for c in countries if self.due(c, hours)),
+                      key=lambda c: self.data["countries"].get(c, ""))
+
     def pending(self, limit):
         return sorted(self.data["queue"].values(), key=lambda r: (r["dates"].get("deadline_at") or "9999", r["source"]["retrieved_at"]))[:limit]
 
