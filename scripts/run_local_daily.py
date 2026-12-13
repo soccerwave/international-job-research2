@@ -36,8 +36,14 @@ def main():
         outbox = root / "outbox"
         def run(*parts):
             return subprocess.call([sys.executable, "-m", *map(str, parts)])
+        upload_failed = False
         def flush():
-            return run("scripts.local_inbox_cli", "--root", outbox, "flush")
+            nonlocal upload_failed
+            if upload_failed:
+                return 1
+            result = run("scripts.local_inbox_cli", "--root", outbox, "flush")
+            upload_failed = result != 0
+            return result
         initial = flush()
         status_path = root / "last_success.json"
         now = datetime.now(timezone.utc)
