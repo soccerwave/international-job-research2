@@ -17,9 +17,10 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("local-daily"))
     parser.add_argument("--countries", default=DEFAULT_COUNTRIES)
     parser.add_argument("--pages", type=int, default=0)
+    parser.add_argument("--listing-budget", type=int, default=20)
     parser.add_argument("--interval-hours", type=float, default=24)
     args = parser.parse_args()
-    if args.interval_hours <= 0 or args.pages < 0:
+    if args.interval_hours <= 0 or args.pages < 0 or args.listing_budget < 1:
         parser.error("Invalid interval or page limit")
     if os.name != "nt":
         parser.error("Windows interactive runner only")
@@ -61,7 +62,10 @@ def main():
             print(exc)
             return initial
         result = 0
+        remaining = args.listing_budget
         for country in progress.ordered_due(args.countries.split(","), args.interval_hours):
+            if remaining <= 0:
+                break
             if not progress.due(country, args.interval_hours):
                 continue
             report = root / ("listing-" + country + ".json")
@@ -69,13 +73,21 @@ def main():
             if report.exists():
                 backup = report.with_suffix(".previous.json")
                 os.replace(report, backup)
+            if remaining < 3:
+                break
+            cap = min(args.pages or remaining - 2, remaining - 2)
+            remaining -= 2
             result = run("scripts.test_euraxess_local", "--country", country,
-                         "--pages", args.pages, "--auto-filters", "--guard", guard.path,
+                         "--pages", cap, "--auto-filters", "--guard", guard.path,
+                         "--checkpoint", root / ("cursor-" + country + ".json"),
                          "--cache", root / "detail-cache.json", "--output", report, "--outbox", outbox)
             if report.exists():
                 data = json.loads(report.read_text(encoding="utf-8"))
                 diag = data["diagnostics"].get(country, {})
+                remaining -= max(1, int(diag.get("pages", cap)))
                 progress.record(country, data["records"], result == 0 and diag.get("listing_complete"))
+                if diag.get("segment_complete"):
+                    (root / ("cursor-" + country + ".json")).unlink(missing_ok=True)
             flush()
             if result:
                 break
