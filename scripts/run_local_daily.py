@@ -12,6 +12,12 @@ from src.sources.shared.euraxess_local_transport import AccessGuard, LocalAccess
 
 DEFAULT_COUNTRIES = "NL,DE,IE,GB,BE,FR,AT,IT,PT,CZ,PL,LU,ES"
 
+def segment_budget(remaining, page_limit=0):
+    if remaining < 3:
+        return 0, 0
+    cap = min(page_limit or remaining - 2, remaining - 2, 8)
+    return cap, cap + 2
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("local-daily"))
@@ -76,8 +82,8 @@ def main():
             if remaining < 3:
                 break
             # Two setup navigations plus one per resumed page, conservatively reserve all.
-            cap = min(args.pages or remaining - 2, remaining - 2, 8)
-            remaining -= 2 + cap
+            cap, reserved = segment_budget(remaining, args.pages)
+            remaining -= reserved
             progress.attempted(country)
             result = run("scripts.test_euraxess_local", "--country", country,
                          "--pages", cap, "--auto-filters", "--guard", guard.path,
