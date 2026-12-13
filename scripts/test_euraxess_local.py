@@ -11,7 +11,7 @@ from src.runtime.local_outbox import atomic_write, canonical_bytes
 from src.sources.shared.euraxess_local_transport import AccessGuard, LocalBrowserSession
 
 def apply_filters(page, country_code, guard=None):
-    if guard: guard.check()
+    if guard: guard.before_request()
     html = page.content()
     country = eu._facet_for_code(eu.discover_country_facets(html), country_code)
     offer = eu.discover_offer_type_facet(html)
@@ -77,7 +77,7 @@ def main():
                 try:
                     if reports:
                         time.sleep(3)
-                    if guard: guard.check()
+                    if guard: guard.before_request()
                     response = page.goto(eu.SEARCH_URL, wait_until="domcontentloaded", timeout=60000)
                     if guard: guard.observe(response)
                     if response is None or response.status != 200:
@@ -98,7 +98,6 @@ def main():
                             facet = eu._facet_for_code(eu.discover_country_facets(html), country)
                             offer = eu.discover_offer_type_facet(html)
                             eu._assert_filtered_url(target, facet, offer)
-                            time.sleep(15)
                             LocalBrowserSession(page, guard=guard).get(target).raise_for_status()
                             resumed = True
                     records, diagnostics = collect_filtered(
