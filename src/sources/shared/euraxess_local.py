@@ -156,7 +156,7 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
                 reason = "configured_page_limit"
                 break
             eu._assert_filtered_url(next_url, country, offer)
-            time.sleep(pace_seconds)
+            if not guard: time.sleep(pace_seconds)
             session.get(next_url).raise_for_status()
     except Exception as exc:
         reason = f"{type(exc).__name__}: {exc}"
@@ -179,7 +179,7 @@ def collect_filtered(page, *, country_code, max_pages=None, enrich_detail=False,
             cache_hits += 1
         elif enrich_detail and not session.stopped:
             try:
-                time.sleep(pace_seconds)
+                if not guard: time.sleep(pace_seconds)
                 detail_requests += 1
                 response = session.get(item["url"])
                 response.raise_for_status()
