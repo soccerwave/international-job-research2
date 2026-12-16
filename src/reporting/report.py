@@ -12,7 +12,7 @@ from src.reporting import REPORTING_VERSION
 
 RECOMMENDATION_ORDER = ("STRONG_APPLY", "APPLY", "REVIEW", "LOW_PRIORITY", "SKIP")
 ACTIONABLE = {"STRONG_APPLY", "APPLY", "REVIEW"}
-CHANGE_EVENTS = {"NEW", "MATERIALLY_CHANGED", "REOPENED"}
+CHANGE_EVENTS = {"NEW", "MATERIALLY_CHANGED", "REOPENED", "IDENTITY_CONFLICT"}
 REVIEW_DISPOSITIONS = {"NEEDS_DETAIL_REVIEW", "POLICY_REVIEW"}
 GOOD_DETAIL = {"FULL", "PARTIAL"}
 
@@ -116,7 +116,7 @@ def record_to_row(record: dict[str, Any]) -> dict[str, Any]:
         "source_key": str(source.get("source_key") or ""),
         "source_status": source_status,
         "lifecycle_status": lifecycle,
-        "review_codes": _text(evaluation.get("review_codes") or []),
+        "review_codes": _text(list(evaluation.get("review_codes") or []) + (["AMBIGUOUS_STATE_IDENTITY"] if state.get("seen_status") == "IDENTITY_CONFLICT" else [])),
         "blocker_codes": _text(evaluation.get("blocker_codes") or []),
         "fit_signals": _text(evaluation.get("fit_signals") or []),
         "reason": str(evaluation.get("reason") or ""),
@@ -130,7 +130,8 @@ def _is_open(row: dict[str, Any]) -> bool:
 
 def _is_review_queue(row: dict[str, Any]) -> bool:
     return (
-        row.get("recommendation") == "REVIEW"
+        row.get("seen_status") == "IDENTITY_CONFLICT"
+        or row.get("recommendation") == "REVIEW"
         or row.get("pre_evaluation_disposition") in REVIEW_DISPOSITIONS
         or row.get("detail_status") not in GOOD_DETAIL
     ) and _is_open(row)
@@ -211,7 +212,7 @@ def build_reporting_payload(
         "low_priority": len(low),
         "skipped": rec_counts.get("SKIP", 0),
         "recommendations": {key: rec_counts.get(key, 0) for key in RECOMMENDATION_ORDER},
-        "events": {key: event_counts.get(key, 0) for key in ("NEW", "SEEN", "MATERIALLY_CHANGED", "REOPENED")},
+        "events": {key: event_counts.get(key, 0) for key in ("NEW", "SEEN", "MATERIALLY_CHANGED", "REOPENED", "IDENTITY_CONFLICT")},
         "quality_events": {
             "DETAIL_RESOLVED": int(state_summary.get("DETAIL_RESOLVED", 0) or 0),
             "DETAIL_UNRESOLVED": int(state_summary.get("DETAIL_UNRESOLVED", 0) or 0),

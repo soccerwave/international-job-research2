@@ -1,7 +1,7 @@
 {
   "preprod_contract_version": "PREPROD_RC1_CONTRACT_V1.0.0",
   "pipeline_stage": "V0.10_PREPROD_RC1",
-  "status": "ACCEPTED",
+  "status": "INCIDENT_FIX_CANDIDATE",
   "accepted_on": "2026-09-04",
   "strict_acceptance_run_id": 33920081869,
   "strict_acceptance_commit": "cc9452bbb1fc4e8443116c0bee85b50f6848fb3f",
@@ -87,8 +87,8 @@
     "src/runtime/canonicalizer.py": "cb440faef577fdff2e129aaba0dc4d9cef1be20b",
     "src/runtime/canonicalizer_fast.py": "931e05e7fa6c8b79adc4b60e21232f48bdd6274e",
     "src/runtime/canonicalizer_legacy.py": "d2e3bc6fa7fafa853453da3952e0ce5d3b839c12",
-    "src/runtime/preprod.py": "f2c7a0ade90efae56f208fb93112831b2ccfb2d9",
-    "src/runtime/state_projection.py": "4db2dfd0604b6a69fcbcbe8ded2a731e438c709f",
+    "src/runtime/preprod.py": "479c8c29092d5e07bf7720a6417f40db99161ef7",
+    "src/runtime/state_projection.py": "763db551684949b132e43d3b1aa3e3865ced7d41",
     "src/runtime/live_shards.py": "5dc151c8078f4c3bdbb9b00cba97b6d32cab47c5",
     "scripts/run_stage10_live_shard.py": "bcfcd6753dfdc3314f3228efd49522def0556158",
     "scripts/run_stage10_preprod.py": "7740d75f80ebffbd994ff63ea729d9796b15bd61",
@@ -98,5 +98,10 @@
     "tests/test_stage10_live_shards.py": "93b9f56e1db6fda5c1fbe67cb0afdf202f73fddb",
     "docs/runtime/PREPROD_RC1_CONTRACT.md": "57de791fa74d26148afb7e2ad19d49222d79e0a6",
     "scripts/verify_stage10_freeze.py": "2df5bd235d977a6ead19ec0c8cf417f6d091953e"
+  },
+  "incident_revision": {
+    "run_id": 49722852110,
+    "policy": "Quarantine ambiguous state identities before CAS; historical acceptance applies only to earlier baseline",
+    "live_acceptance": "PENDING"
   }
 }

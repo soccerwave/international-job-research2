@@ -64,9 +64,7 @@ def build_state_identity_projection(records: list[dict[str, Any]]) -> tuple[list
                 if canonical_id not in owners:
                     owners.append(canonical_id)
 
-    if collisions:
-        sample = "; ".join(f"{alias} -> {owners[:3]}" for alias, owners in list(collisions.items())[:5])
-        raise RuntimeError(f"Unsafe cross-record state identity aliases remain after projection: {sample}")
+    # Remaining alias collisions are handled by batch admission against durable state.
 
     summary = {
         "projection_version": "STAGE10_STATE_IDENTITY_PROJECTION_V1.0.0",
@@ -75,7 +73,7 @@ def build_state_identity_projection(records: list[dict[str, Any]]) -> tuple[list
         "affected_records": affected_records,
         "suppressed_url_aliases": int(sum(suppressed_by_field.values())),
         "suppressed_by_field": {field: int(suppressed_by_field.get(field, 0)) for field in URL_FIELDS},
-        "remaining_cross_record_alias_collisions": 0,
+        "remaining_cross_record_alias_collisions": len(collisions),
         "canonical_records_mutated": False,
         "policy": "Repeated URL aliases across distinct canonical records are excluded from state identity only.",
     }
@@ -109,6 +107,9 @@ def sync_state_annotations(
             raise RuntimeError(f"No state annotation for canonical_id={canonical_id}")
         state = by_id[canonical_id]
         state_id = str(state.get("state_id") or "").strip()
+        if state.get("seen_status") == "IDENTITY_CONFLICT":
+            record.setdefault("raw_extra", {})["state"] = state
+            continue
         if not state_id:
             raise RuntimeError(f"State annotation missing state_id for canonical_id={canonical_id}")
         if state_id in state_ids:

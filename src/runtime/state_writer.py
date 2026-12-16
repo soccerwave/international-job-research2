@@ -6,6 +6,7 @@ from typing import Any
 
 from src.state.engine import WRITER_ROLE, apply_state, load_state, save_state_atomic
 from src.state.r2_store import R2StateStore
+from src.runtime.state_quarantine import apply_with_quarantine
 
 
 @dataclass(frozen=True)
@@ -31,12 +32,11 @@ class FinalizerStateWriter:
         run_id: str,
     ) -> StateWriteResult:
         previous = load_state(state_path)
-        updated, summary = apply_state(
+        updated, summary = apply_with_quarantine(
             records,
             previous,
             observed_at=observed_at,
             run_id=run_id,
-            writer_role=WRITER_ROLE,
         )
         save_state_atomic(state_path, updated)
         return StateWriteResult(
@@ -67,12 +67,11 @@ class FinalizerStateWriter:
             store.bootstrap(loaded.state, run_id=f"{run_id}-bootstrap")
             loaded = store.load_current(allow_missing=False)
 
-        updated, summary = apply_state(
+        updated, summary = apply_with_quarantine(
             records,
             loaded.state,
             observed_at=observed_at,
             run_id=run_id,
-            writer_role=WRITER_ROLE,
         )
         published = store.publish(updated, expected_etag=loaded.etag, run_id=run_id)
         return StateWriteResult(

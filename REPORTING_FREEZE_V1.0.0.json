@@ -1,7 +1,7 @@
 {
   "reporting_version": "REPORTING_V1.0.0",
   "pipeline_stage": "V0.9_REPORTING",
-  "status": "ACCEPTED",
+  "status": "INCIDENT_FIX_CANDIDATE",
   "principle": "HUMAN_REVIEW_FIRST_NO_COMPOSITE_SCORE_FAIL_OPEN_POST_STATE_REPORTING",
   "verified_candidate_commit": "e4e20ecdf6a6c5f5174beb37878617926383e6e2",
   "verified_candidate_run_id": 33910831069,
@@ -14,7 +14,7 @@
   },
   "protected_git_blobs": {
     "src/reporting/__init__.py": "ce117e0038e7988fef3a60ebc5c7e731a8fee1f8",
-    "src/reporting/report.py": "a7d33ea016ea6a462e691b1a4af34d1c491340f7",
+    "src/reporting/report.py": "e48fcdbcfe385c59b6dfa6bc7ace32e043519c3b",
     "src/reporting/telegram.py": "f9f888557966ef0c717ba87ca38a7f15b47f1c2b",
     "scripts/build_stage9_report.py": "c6e8bc6b70c5c405f9d2ac1c61c524d2e0ecfa93",
     "scripts/send_stage9_telegram.py": "56ccf6f7eaaa11f09e629ad42b3950ceabd7ffc8",
@@ -71,5 +71,10 @@
     "Reporting consumes Stage 8 state annotations and never recomputes or mutates durable state.",
     "Telegram delivery is post-state; delivery failure cannot roll back or invalidate a successful R2 state write.",
     "Stage 10 owns production scheduling and end-to-end orchestration."
-  ]
+  ],
+  "incident_revision": {
+    "run_id": 49722852110,
+    "policy": "Quarantine ambiguous state identities before CAS; historical acceptance applies only to earlier baseline",
+    "live_acceptance": "PENDING"
+  }
 }

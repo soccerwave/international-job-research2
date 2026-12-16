@@ -1,0 +1,22 @@
+name: State identity quarantine regression
+on:
+  push:
+    branches: [fix/state-identity-quarantine]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt -r requirements-cloud.txt
+      - run: python -m unittest tests.test_state_identity_quarantine -v
+      - run: python -m unittest tests.test_stage8_state tests.test_stage8_state_writer tests.test_stage8_r2 tests.test_stage10_state_projection tests.test_stage10_preprod tests.test_stage9_reporting -v
+      - run: |
+          python scripts/verify_stage7_freeze.py
+          python scripts/verify_stage8_freeze.py
+          python scripts/verify_stage9_freeze.py
+          python scripts/verify_stage10_freeze.py

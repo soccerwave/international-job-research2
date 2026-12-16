@@ -169,8 +169,10 @@ def persist_preprod_state(
     state_ids.discard("")
     projection_summary = dict(projection_summary)
     projection_summary["unique_state_ids_observed"] = len(state_ids)
-    projection_summary["state_id_cardinality_matches_records"] = len(state_ids) == len(records)
-    if len(state_ids) != len(records):
+    persisted = state_result.summary.get("records_persisted", len(records))
+    projection_summary["identity_conflicts"] = state_result.summary.get("IDENTITY_CONFLICT", 0)
+    projection_summary["state_id_cardinality_matches_records"] = len(state_ids) == persisted
+    if len(state_ids) != persisted:
         raise RuntimeError(
             f"Stage 10 state identity collision: {len(records)} canonical records mapped to {len(state_ids)} state IDs"
         )
@@ -326,6 +328,12 @@ def run_preprod_finalization(
         r2_store=r2_store,
         allow_bootstrap=allow_bootstrap,
     )
+
+    if state_result.summary.get("IDENTITY_CONFLICT"):
+        source_diagnostics["state_identity"] = {"status":"PARTIAL","records":0,
+            "error":"IDENTITY_CONFLICT", "warnings":[f"{state_result.summary['IDENTITY_CONFLICT']} records quarantined; historical state unchanged for ambiguous identities."]}
+        degraded_sources = sorted(set(degraded_sources) | {"state_identity"})
+        atomic_create_bytes(preprod_dir / "identity_conflicts.json", _json_bytes(state_result.summary["identity_conflicts"]))
 
     payload = build_reporting_payload(
         canonical,
