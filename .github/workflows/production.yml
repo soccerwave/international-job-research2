@@ -4,6 +4,11 @@ on:
   # Daily dispatch is owned by Cloudflare at 06:00 Europe/Madrid.
   workflow_dispatch:
     inputs:
+      recover_dec16_finalizer:
+        description: Recover failed 2026-12-16 run 49722852110 from its immutable shards (generation 113 only)
+        required: false
+        default: false
+        type: boolean
       bootstrap_production:
         description: Allow the first authoritative state bootstrap; only valid with release_acceptance
         required: false
@@ -27,6 +32,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: international-academic-production
@@ -59,12 +65,22 @@ jobs:
         id: gate
         shell: bash
         env:
+          RECOVER: ${{ inputs.recover_dec16_finalizer || false }}
+          STATE_GENERATION: ${{ steps.state.outputs.generation }}
           STATE_EXISTS: ${{ steps.state.outputs.state_exists }}
           BOOTSTRAP: ${{ github.event_name == 'workflow_dispatch' && inputs.bootstrap_production || false }}
           RELEASE_ACCEPTANCE: ${{ github.event_name == 'workflow_dispatch' && inputs.release_acceptance || false }}
           SEND_TELEGRAM: ${{ github.event_name == 'workflow_dispatch' && inputs.send_telegram || false }}
         run: |
           set -euo pipefail
+          if [ "$RECOVER" = "true" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ] || [ "$STATE_EXISTS" != "true" ] || [ "$STATE_GENERATION" != "113" ] || [ "$BOOTSTRAP" = "true" ] || [ "$RELEASE_ACCEPTANCE" = "true" ]; then
+              echo 'Recovery refused: requires main, existing generation 113, and no bootstrap/strict release.' >&2
+              exit 2
+            fi
+            echo "run_allowed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             if [ "$STATE_EXISTS" = "true" ]; then
               echo "run_allowed=true" >> "$GITHUB_OUTPUT"
@@ -90,7 +106,7 @@ jobs:
           echo "run_allowed=true" >> "$GITHUB_OUTPUT"
 
   production-shards:
-    if: ${{ needs.readiness.outputs.run_allowed == 'true' }}
+    if: ${{ needs.readiness.outputs.run_allowed == 'true' && !inputs.recover_dec16_finalizer }}
     needs: readiness
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -176,9 +192,9 @@ jobs:
     if: ${{ always() && needs.readiness.outputs.run_allowed == 'true' && needs.readiness.result == 'success' }}
     needs: [readiness, production-shards]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     env:
-      PRODUCTION_RUN_ID: prod-${{ github.run_id }}-${{ github.run_attempt }}
+      PRODUCTION_RUN_ID: ${{ inputs.recover_dec16_finalizer && 'prod-49722852110-1' || format('prod-{0}-{1}', github.run_id, github.run_attempt) }}
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -207,6 +223,8 @@ jobs:
         with:
           pattern: production-shard-*
           path: downloaded-shards
+          github-token: ${{ inputs.recover_dec16_finalizer && secrets.GITHUB_TOKEN || '' }}
+          run-id: ${{ inputs.recover_dec16_finalizer && '49722852110' || github.run_id }}
       - name: Decrypt immutable production shard bundles
         shell: bash
         run: |
@@ -221,6 +239,31 @@ jobs:
             echo 'No encrypted shard artifacts were downloaded; finalizer will report missing shards.'
           fi
           find "artifacts/$PRODUCTION_RUN_ID/shards" -maxdepth 2 -type f -print 2>/dev/null | sort || true
+      - name: Validate recovery inputs and current generation before any mutation
+        if: ${{ inputs.recover_dec16_finalizer }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from src.runtime.artifacts import verify_shard_bundle
+          from src.runtime.production_shards import PRODUCTION_SHARD_IDS
+          from src.state.r2_store import R2StateStore
+          run_id = os.environ['PRODUCTION_RUN_ID']
+          assert run_id == 'prod-49722852110-1'
+          root = Path('artifacts') / run_id / 'shards'
+          expected = set(PRODUCTION_SHARD_IDS)
+          actual = {p.parent.name for p in root.glob('*/manifest.json')}
+          if actual != expected:
+              raise SystemExit(f'Recovery shard set mismatch: missing={expected-actual}, unexpected={actual-expected}')
+          for shard in sorted(expected):
+              manifest, records, diagnostics = verify_shard_bundle(root / shard)
+              if manifest.run_id != run_id or manifest.shard_id != shard:
+                  raise SystemExit(f'Recovery shard identity mismatch: {shard}')
+          loaded = R2StateStore.from_env(prefix='').load_current(allow_missing=False)
+          if loaded.state['generation'] != 113:
+              raise SystemExit('Recovery refused: state advanced since failed run')
+          print(f'Validated {len(expected)} original shard bundles; authoritative generation 113 unchanged')
+          PY
       - name: Verify Telegram before strict first release mutation
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_acceptance }}
         run: |
@@ -239,6 +282,7 @@ jobs:
           args=()
           if [ "$BOOTSTRAP" = "true" ]; then args+=(--allow-bootstrap); fi
           if [ "$RELEASE_ACCEPTANCE" = "true" ]; then args+=(--strict-release); fi
+          if [ "${{ inputs.recover_dec16_finalizer }}" = "true" ]; then args+=(--observed-at 2026-12-16T06:13:37Z); fi
           python scripts/run_production_finalizer.py \
             --run-id "$PRODUCTION_RUN_ID" \
             "${args[@]}" \
