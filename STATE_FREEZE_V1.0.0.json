@@ -1,7 +1,7 @@
 {
   "state_semantics_version": "STATE_SCHEMA_V1.0.0",
   "pipeline_stage": "V0.8_STATE_PERSISTENCE",
-  "status": "ACCEPTED",
+  "status": "INCIDENT_FIX_CANDIDATE",
   "principle": "FINALIZER_ONLY_FAIL_OPEN_DURABLE_STATE_WITH_R2_COMPARE_AND_SWAP",
   "pre_freeze_regression_run_id": 33906803021,
   "pre_freeze_commit": "01e1dff5d13fb73be356ccdcf88e9d4e4558d5f6",
@@ -15,7 +15,7 @@
     "src/state/__init__.py": "79b6d83242957810c450a7bdd4bee62f35b308c5",
     "src/state/engine.py": "35c2323fea8d6dbadf4251187fa32ba0483e7e61",
     "src/state/r2_store.py": "34a5e653b2b9c962ef977a6fa56aa921ad4fc668",
-    "src/runtime/state_writer.py": "4221044d8af11afe2c5d143ca5a0934b43ab21e0",
+    "src/runtime/state_writer.py": "2de5f36f6ea45512c872aab0c34e6e968cd504dd",
     "schemas/state.schema.json": "f8818e0aab5c0bc02b72fd9dd989739bde2be768",
     "requirements-cloud.txt": "c5cb19e4ec8277e7e58e97cb1cac45159062af8f",
     "tests/test_stage8_state.py": "75bfa8ea1926713de998468e7286198c3ecd283a",
@@ -23,7 +23,8 @@
     "tests/test_stage8_state_writer.py": "59759d3c257672383630b9d102c27ef76a7b031c",
     "scripts/run_stage8_r2_smoke.py": "32d75f695c9aaf59829f864821ad0f67186c9817",
     "scripts/verify_stage8_freeze.py": "ee970562c088ab663f19a708161d798b2d4a1c26",
-    "docs/runtime/STATE_PERSISTENCE_CONTRACT.md": "ef9e23faf2182ea2f7273b6ffeda6c77e4fee495"
+    "docs/runtime/STATE_PERSISTENCE_CONTRACT.md": "ef9e23faf2182ea2f7273b6ffeda6c77e4fee495",
+    "src/runtime/state_quarantine.py": "ff92cf26118608f597d4d8a62997fc93a1e57f95"
   },
   "regression": {
     "stage8_state_semantics_tests": 17,
@@ -87,5 +88,10 @@
     "Live Cloudflare R2 acceptance verified bootstrap, generation 1 and 2 conditional writes, immutable backups, read-back integrity, and stale-writer rejection.",
     "R2 state serialization is compact JSON only; state semantics and schema remain unchanged.",
     "Durable R2 state omits evaluation_dimensions after accepted storage compaction; recommendation and state semantics remain unchanged."
-  ]
+  ],
+  "incident_revision": {
+    "run_id": 49722852110,
+    "policy": "Quarantine ambiguous state identities before CAS; historical acceptance applies only to earlier baseline",
+    "live_acceptance": "PENDING"
+  }
 }
