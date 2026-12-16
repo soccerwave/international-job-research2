@@ -19,7 +19,7 @@
     "schemas/state.schema.json": "f8818e0aab5c0bc02b72fd9dd989739bde2be768",
     "requirements-cloud.txt": "c5cb19e4ec8277e7e58e97cb1cac45159062af8f",
     "tests/test_stage8_state.py": "75bfa8ea1926713de998468e7286198c3ecd283a",
-    "tests/test_stage8_r2.py": "4099bd2e24b0b823ed541e01b16862ed539a759d",
+    "tests/test_stage8_r2.py": "230906888d86998eef5d763e8b35862cd770598e",
     "tests/test_stage8_state_writer.py": "59759d3c257672383630b9d102c27ef76a7b031c",
     "scripts/run_stage8_r2_smoke.py": "32d75f695c9aaf59829f864821ad0f67186c9817",
     "scripts/verify_stage8_freeze.py": "ee970562c088ab663f19a708161d798b2d4a1c26",
