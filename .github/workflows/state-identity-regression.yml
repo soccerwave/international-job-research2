@@ -1,0 +1,25 @@
+name: State identity quarantine regression
+on:
+  push:
+    branches: [fix/state-identity-quarantine, feature/local-delayed-inbox]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt -r requirements-cloud.txt
+      - run: python -m unittest tests.test_state_identity_quarantine -v
+      - run: python -m unittest tests.test_stage8_state tests.test_stage8_state_writer tests.test_stage8_r2 tests.test_stage10_state_projection tests.test_stage10_preprod tests.test_stage9_reporting -v
+      - name: Local inbox and collection regressions
+        if: github.ref_name == 'feature/local-delayed-inbox'
+        run: python -m unittest -v tests.test_local_collection_progress tests.test_local_delayed_inbox tests.test_local_inbox_admission tests.test_local_inbox_commit tests.test_local_inbox_mixed tests.test_local_inbox_plan tests.test_local_pagination_budget tests.test_local_upload_offline
+      - run: |
+          python scripts/verify_stage7_freeze.py
+          python scripts/verify_stage8_freeze.py
+          python scripts/verify_stage9_freeze.py
+          python scripts/verify_stage10_freeze.py

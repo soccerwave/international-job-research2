@@ -87,8 +87,8 @@
     "src/runtime/canonicalizer.py": "cb440faef577fdff2e129aaba0dc4d9cef1be20b",
     "src/runtime/canonicalizer_fast.py": "931e05e7fa6c8b79adc4b60e21232f48bdd6274e",
     "src/runtime/canonicalizer_legacy.py": "d2e3bc6fa7fafa853453da3952e0ce5d3b839c12",
-    "src/runtime/preprod.py": "385379da045ecb6333a053213e7123209e0bc431",
-    "src/runtime/state_projection.py": "4db2dfd0604b6a69fcbcbe8ded2a731e438c709f",
+    "src/runtime/preprod.py": "12890866d786eadb5addcf0fc29ca7a14ef6466c",
+    "src/runtime/state_projection.py": "763db551684949b132e43d3b1aa3e3865ced7d41",
     "src/runtime/live_shards.py": "5dc151c8078f4c3bdbb9b00cba97b6d32cab47c5",
     "scripts/run_stage10_live_shard.py": "bcfcd6753dfdc3314f3228efd49522def0556158",
     "scripts/run_stage10_preprod.py": "7740d75f80ebffbd994ff63ea729d9796b15bd61",
@@ -105,5 +105,10 @@
     "previous_protected_blobs": {
       "src/runtime/preprod.py": "f2c7a0ade90efae56f208fb93112831b2ccfb2d9"
     }
+  },
+  "incident_revision": {
+    "run_id": 49722852110,
+    "policy": "Quarantine ambiguous state identities before CAS; historical acceptance applies only to earlier baseline",
+    "live_acceptance": "PENDING"
   }
 }

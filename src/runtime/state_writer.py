@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from src.state.engine import WRITER_ROLE, apply_state, load_state, save_state_atomic
+from src.state.engine import load_state, save_state_atomic
 from src.state.r2_store import R2StateStore
 from src.state.engine import state_sha256
 from src.runtime.local_inbox_ledger import commit_plan
+from src.runtime.state_quarantine import apply_with_quarantine
 
 
 @dataclass(frozen=True)
@@ -34,16 +35,19 @@ class FinalizerStateWriter:
         inbox_plan: dict | None = None,
     ) -> StateWriteResult:
         previous = load_state(state_path)
-        updated, summary = apply_state(
+        updated, summary = apply_with_quarantine(
             records,
             previous,
             observed_at=observed_at,
             run_id=run_id,
-            writer_role=WRITER_ROLE,
         )
         if inbox_plan is not None:
-            commit_plan(updated, inbox_plan)
-            summary['state_sha256'] = state_sha256(updated)
+            if summary.get('IDENTITY_CONFLICT'):
+                summary['local_inbox_commit'] = 'DEFERRED_IDENTITY_CONFLICT'
+            else:
+                commit_plan(updated, inbox_plan)
+                summary['state_sha256'] = state_sha256(updated)
+                summary['local_inbox_commit'] = 'COMMITTED'
         save_state_atomic(state_path, updated)
         return StateWriteResult(
             summary=summary,
@@ -75,18 +79,21 @@ class FinalizerStateWriter:
             store.bootstrap(loaded.state, run_id=f"{run_id}-bootstrap")
             loaded = store.load_current(allow_missing=False)
 
-        updated, summary = apply_state(
+        updated, summary = apply_with_quarantine(
             records,
             loaded.state,
             observed_at=observed_at,
             run_id=run_id,
-            writer_role=WRITER_ROLE,
         )
         if inbox_plan is not None:
             if expected_generation is None or loaded.state['generation'] != expected_generation:
                 raise RuntimeError('Inbox plan state generation changed; replan before commit')
-            commit_plan(updated, inbox_plan)
-            summary['state_sha256'] = state_sha256(updated)
+            if summary.get('IDENTITY_CONFLICT'):
+                summary['local_inbox_commit'] = 'DEFERRED_IDENTITY_CONFLICT'
+            else:
+                commit_plan(updated, inbox_plan)
+                summary['state_sha256'] = state_sha256(updated)
+                summary['local_inbox_commit'] = 'COMMITTED'
         published = store.publish(updated, expected_etag=loaded.etag, run_id=run_id)
         return StateWriteResult(
             summary=summary,
