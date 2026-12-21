@@ -53,3 +53,19 @@ jobs:
           print({"records": len(plan["records"]), "batches": len(plan["candidate_batch_ids"]), "rejected": len(plan["rejected"])})
           assert plan["records"] and not plan["rejected"]
           PY
+
+      - name: Stage 6 real inbox mixed shadow and replay
+        run: python -m scripts.test_local_inbox_stage6 --root stage6-shadow
+      - name: Upload Stage 6 diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage6-local-inbox-shadow
+          path: |
+            stage6-shadow/stage6-summary.json
+            stage6-shadow/stage6-first/preprod/preprod_summary.json
+            stage6-shadow/stage6-first/preprod/identity_conflicts.json
+            stage6-shadow/stage6-first/preprod/academic_job_report.xlsx
+            stage6-shadow/stage6-replay/preprod/preprod_summary.json
+          retention-days: 7
+          if-no-files-found: warn
