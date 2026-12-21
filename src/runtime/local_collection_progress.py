@@ -3,6 +3,7 @@ import json
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from src.runtime.local_outbox import atomic_write, canonical_bytes
+from src.runtime.local_enrichment_priority import select_pending
 
 class Progress:
     def __init__(self, path):
@@ -43,9 +44,7 @@ class Progress:
         # Keep same-day deadlines eligible and retain old records in the queue:
         # skipping enrichment is not a declaration that a vacancy is closed.
         today = datetime.now(timezone.utc).date().isoformat()
-        eligible = (r for r in self.data["queue"].values()
-                    if (r["dates"].get("deadline_at") or "9999")[:10] >= today)
-        return sorted(eligible, key=lambda r: (r["dates"].get("deadline_at") or "9999", r["source"]["retrieved_at"]))[:limit]
+        return select_pending(self.data["queue"].values(), limit, today=today)
 
     def resolved(self, record):
         self.data["queue"].pop(record["source"]["source_job_id"], None)

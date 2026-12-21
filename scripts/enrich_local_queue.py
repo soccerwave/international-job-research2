@@ -1,10 +1,12 @@
 """Enrich a bounded queue without revisiting search pages."""
 import argparse
 import copy
+import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from src.runtime.local_collection_progress import Progress
+from src.runtime.local_enrichment_priority import priority
 from src.sources.shared.euraxess_local_transport import AccessGuard, LocalAccessStopped, LocalBrowserSession
 from src.sources.shared.euraxess_local import clean_detail_text, DetailCache
 from src.sources.shared import euraxess as eu
@@ -35,13 +37,19 @@ def enrich(record, session, cache):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--preview", action="store_true", help="Print selected records without browser, upload, or state writes")
     args = parser.parse_args()
     root = args.root
-    guard = AccessGuard(root / "access-pause.json")
     progress = Progress(root / "progress.json")
     queue = progress.pending(5)
-    if not queue:
+    print(json.dumps({"enrichment_selection": [
+        {"id": r["source"]["source_job_id"], "title": (r.get("position") or {}).get("title_raw"),
+         "country": (r.get("location") or {}).get("country_code"),
+         "deadline": (r.get("dates") or {}).get("deadline_at"),
+         "priority": list(priority(r))} for r in queue]}, ensure_ascii=True))
+    if args.preview or not queue:
         return 0
+    guard = AccessGuard(root / "access-pause.json")
     try:
         guard.check()
         from playwright.sync_api import sync_playwright

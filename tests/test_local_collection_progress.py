@@ -75,3 +75,66 @@ class Tests(unittest.TestCase):
             with self.assertRaises(LocalAccessStopped):
                 AccessGuard(path).observe(SimpleNamespace(status=403,headers={}))
             self.assertIn('"manual_review":true',path.read_text())
+
+class EnrichmentPriorityTests(unittest.TestCase):
+    @staticmethod
+    def vacancy(key, title, *, context="", deadline="2030-01-03T00:00:00+00:00",
+                retrieved="2026-12-12T12:00:00+00:00"):
+        r = record(key)
+        r["position"] = {"title_raw": title}
+        r["raw_extra"] = {"listing_context": context}
+        r["dates"]["deadline_at"] = deadline
+        r["source"]["retrieved_at"] = retrieved
+        return r
+
+    def test_relevance_precedes_deadline_and_context_is_used(self):
+        from src.runtime.local_enrichment_priority import select_pending
+        rows = [self.vacancy("a", "Researcher in materials", deadline="2030-01-01"),
+                self.vacancy("b", "Postdoc in exercise physiology", deadline="2030-02-01"),
+                self.vacancy("c", "Postdoctoral Researcher", context="Intervention in physical activity")]
+        chosen = select_pending(rows, 2, today="2030-01-01")
+        self.assertEqual([r["source"]["source_job_id"] for r in chosen], ["b", "c"])
+
+    def test_multilingual_title_and_explicit_phd(self):
+        from src.runtime.local_enrichment_priority import priority
+        core = self.vacancy("a", "Chercheur en activité physique")
+        doctoral = self.vacancy("b", "15 doctorants - activité physique")
+        mixed = self.vacancy("c", "PhD/Postdoc in Brain Connectivity and Depression")
+        generic_phd = self.vacancy("d", "PhD researcher in exercise physiology")
+        self.assertGreater(priority(core), priority(doctoral))
+        self.assertGreater(priority(mixed), priority(generic_phd))
+        self.assertGreater(priority(core)[0], 0)
+        self.assertEqual(priority(self.vacancy("e", "Researcher in transport"))[0], 0)
+
+    def test_expired_kept_unknown_and_today_eligible(self):
+        from src.runtime.local_enrichment_priority import select_pending
+        rows = [self.vacancy("old", "Postdoc exercise physiology", deadline="2029-12-31"),
+                self.vacancy("today", "Researcher in sport science", deadline="2030-01-01"),
+                self.vacancy("unknown", "Unclear title", deadline=None)]
+        before = json.dumps(rows, sort_keys=True)
+        chosen = select_pending(rows, 5, today="2030-01-01")
+        self.assertEqual({r["source"]["source_job_id"] for r in chosen}, {"today", "unknown"})
+        self.assertEqual(json.dumps(rows, sort_keys=True), before)
+        self.assertEqual(select_pending(rows, 0, today="2030-01-01"), [])
+
+    def test_exploration_slot_preserves_recall_and_determinism(self):
+        from src.runtime.local_enrichment_priority import select_pending
+        rows = [self.vacancy(str(i), "Postdoc in physical activity") for i in range(7)]
+        rows.append(self.vacancy("unclear", "Research Fellow", retrieved="2026-12-01T10:00:00Z"))
+        selected = select_pending(rows, 5, today="2030-01-01")
+        self.assertEqual(len(selected), 5)
+        self.assertEqual(selected[-1]["source"]["source_job_id"], "unclear")
+        self.assertEqual(selected, select_pending(list(reversed(rows)), 5, today="2030-01-01"))
+        self.assertEqual(len({r["source"]["source_job_id"] for r in selected}), 5)
+
+    def test_progress_pending_does_not_remove_or_modify_records(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"progress.json"
+            p = Progress(path)
+            late = self.vacancy("a", "Lecturer in exercise physiology", deadline="9998-12-31")
+            unknown = self.vacancy("b", "Researcher", deadline=None)
+            p.record("FR", [late, unknown], False)
+            before = path.read_bytes()
+            self.assertEqual(p.pending(1)[0]["source"]["source_job_id"], "a")
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(len(p.data["queue"]), 2)
