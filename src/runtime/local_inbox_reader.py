@@ -8,9 +8,14 @@ MAX_OBJECT_BYTES = 100 * 1024 * 1024
 
 def read_objects(store):
     paginator = store.client.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=store.bucket, Prefix=PREFIX):
+    prefix = getattr(store, "read_prefix", PREFIX)
+    if prefix not in {PREFIX, PREFIX + "euraxess/"}:
+        raise ValueError("Unsupported inbox read scope")
+    for page in paginator.paginate(Bucket=store.bucket, Prefix=prefix):
         for obj in page.get("Contents", []):
             key = obj["Key"]
+            if not key.startswith(prefix):
+                raise ValueError("Inbox object outside read scope")
             if obj["Size"] > MAX_OBJECT_BYTES:
                 raise ValueError("Inbox object exceeds size limit")
             response = store.client.get_object(Bucket=store.bucket, Key=key)

@@ -1,0 +1,31 @@
+name: Local inbox stage 8 rollout readiness
+on:
+  push:
+    branches: [feature/local-delayed-inbox]
+    paths:
+      - '.github/workflows/local-inbox-stage8.yml'
+      - '.github/workflows/production.yml'
+      - 'scripts/local_inbox_rollout_gate.py'
+      - 'scripts/run_production_finalizer.py'
+      - 'src/runtime/local_inbox_reader.py'
+      - 'tests/test_local_inbox_rollout.py'
+permissions:
+  contents: read
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt -r requirements-cloud.txt
+      - name: Verify frozen contracts without cloud writes
+        run: |
+          python scripts/verify_stage7_freeze.py
+          python scripts/verify_stage8_freeze.py
+          python scripts/verify_stage9_freeze.py
+          python scripts/verify_stage10_freeze.py
+      - name: Test release gate and production contract against memory-only R2
+        run: python -m unittest -v tests.test_local_inbox_rollout tests.test_state_identity_quarantine tests.test_stage8_r2 tests.test_stage8_state_writer tests.test_local_inbox_mixed tests.test_local_inbox_admission tests.test_local_inbox_plan

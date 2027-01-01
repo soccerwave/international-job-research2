@@ -53,6 +53,7 @@ def main() -> int:
     if args.local_inbox:
         from src.runtime.local_inbox_store import InboxStore
         inbox = InboxStore.from_env()
+        inbox.read_prefix = 'local-inbox/v1/euraxess/'
     result = run_production_finalization(
         run_id=args.run_id,
         artifact_root=artifact_root,
