@@ -2,7 +2,7 @@
   "freeze_patch_version": "V1.1.1",
   "base_manifest": "RELEASE_FREEZE_V1.1.0.json",
   "status": "LOCAL_INBOX_STAGE8_VALIDATED_CANARY_PENDING",
-  "reason": "Refresh protected hashes only for the already merged University Vacancies Ireland collector repair and the explicitly proposed Luna-led report/CI workflow changes in PR #83. The accepted V1.1.0 baseline stays immutable; all unrelated protected files retain their original hashes. Proposed PR #98 explicitly changes frozen src/sources/core/corehr.py to recover CoreHR POST-form pagination. Override is scoped to that exact reviewed blob, does not retire any protection, and requires regression and live testing before merge. Local delayed EURAXESS inbox stage 8 adds explicit reviewed overrides for the three affected production files; main CI exposed the unrefreshed V1 patch. The baseline and all other protections are unchanged.",
+  "reason": "Refresh protected hashes only for the already merged University Vacancies Ireland collector repair and the explicitly proposed Luna-led report/CI workflow changes in PR #83. The accepted V1.1.0 baseline stays immutable; all unrelated protected files retain their original hashes. Proposed PR #98 explicitly changes frozen src/sources/core/corehr.py to recover CoreHR POST-form pagination. Override is scoped to that exact reviewed blob, does not retire any protection, and requires regression and live testing before merge. Local delayed EURAXESS inbox stage 8 adds explicit reviewed overrides for the three affected production files; main CI exposed the unrefreshed V1 patch. The baseline and all other protections are unchanged. Stage 9 exact CLI and production runtime blob overrides for pre-mutation inbox failure handling; no additional protections retired.",
   "retired_protected_paths": [
     ".github/workflows/recover-production-state.yml",
     ".github/workflows/test-public-readiness.yml",
@@ -16,8 +16,8 @@
     ".github/workflows/publish-control-plane-report.yml": "6ce9bab594c44666a057e366753611a55c701f0b",
     "src/sources/core/university_vacancies.py": "a6ecddf566361d1ea9b89a73922b229d2868d823",
     "src/sources/core/corehr.py": "1dd211cb13b8b2ff60cdb4318d26b2de5b43dcc9",
-    "scripts/run_production_finalizer.py": "41a84ad166aca80ad232e40342639a4978b6d82e",
-    "src/runtime/production.py": "72ced3a59730cee1452caa0677eb853df7ccf4ee"
+    "scripts/run_production_finalizer.py": "b8597f5205f7a5c36465dba8bb5c43ca157bf924",
+    "src/runtime/production.py": "518a9105644147bad1605a0980dce18328f367f0"
   },
   "local_inbox_rollout": {
     "status": "STAGE8_REGRESSION_VALIDATED_CANARY_PENDING",
@@ -32,7 +32,16 @@
       "scripts/run_production_finalizer.py": "4b33d3a2d9b2d8321e48d270c44824c65a925d85",
       "src/runtime/production.py": "8f198fb3d0d3522fc62d9b6ae20bdf8a2200c068"
     },
-    "scope": "Exact reviewed production workflow, CLI and finalizer blobs; one-run EURAXESS opt-in only, disabled by default. No historical live acceptance claim or retired protection added.",
-    "production_canary": "PENDING"
+    "scope": "Exact reviewed production workflow, CLI and finalizer blobs; one-run EURAXESS opt-in only, disabled by default. No historical live acceptance claim or retired protection added. Stage 9 adds an expiring automatic dispatch window and pre-mutation fail-open protections; canary acceptance remains pending.",
+    "production_canary": "PENDING",
+    "stage9_safety_revision": {
+      "date": "2027-01-01",
+      "status": "REGRESSION_AND_LIVE_CANARY_PENDING",
+      "auto_window_utc": "2027-01-02T05:00:00Z/2027-01-02T06:00:00Z",
+      "previous_blobs": {
+        "scripts/run_production_finalizer.py": "41a84ad166aca80ad232e40342639a4978b6d82e",
+        "src/runtime/production.py": "72ced3a59730cee1452caa0677eb853df7ccf4ee"
+      }
+    }
   }
 }

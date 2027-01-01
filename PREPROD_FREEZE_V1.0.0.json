@@ -87,7 +87,7 @@
     "src/runtime/canonicalizer.py": "cb440faef577fdff2e129aaba0dc4d9cef1be20b",
     "src/runtime/canonicalizer_fast.py": "931e05e7fa6c8b79adc4b60e21232f48bdd6274e",
     "src/runtime/canonicalizer_legacy.py": "d2e3bc6fa7fafa853453da3952e0ce5d3b839c12",
-    "src/runtime/preprod.py": "12890866d786eadb5addcf0fc29ca7a14ef6466c",
+    "src/runtime/preprod.py": "93f0793b8d43a64f702c89783315a7979836f1d0",
     "src/runtime/state_projection.py": "763db551684949b132e43d3b1aa3e3865ced7d41",
     "src/runtime/live_shards.py": "5dc151c8078f4c3bdbb9b00cba97b6d32cab47c5",
     "scripts/run_stage10_live_shard.py": "bcfcd6753dfdc3314f3228efd49522def0556158",
@@ -104,6 +104,10 @@
     "regression_run_id": 48973375822,
     "previous_protected_blobs": {
       "src/runtime/preprod.py": "f2c7a0ade90efae56f208fb93112831b2ccfb2d9"
+    },
+    "stage9_safety_revision": {
+      "status": "REGRESSION_AND_LIVE_CANARY_PENDING",
+      "previous_protected_blob": "12890866d786eadb5addcf0fc29ca7a14ef6466c"
     }
   },
   "incident_revision": {

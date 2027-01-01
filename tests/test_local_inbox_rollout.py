@@ -1,6 +1,7 @@
 """Stage 8 deployment gate and authoritative finalizer contract, in-memory R2 only."""
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -30,6 +31,20 @@ class LocalInboxRolloutTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 select_canary(ref="refs/heads/feature/local-delayed-inbox", requested=requested)
 
+    def test_expiring_automatic_window(self):
+        main = "refs/heads/main"
+        opts = dict(ref=main, event="workflow_dispatch", attempt="1")
+        at = lambda h, m=0: datetime(2027, 1, 2, h, m, tzinfo=timezone.utc)
+        self.assertTrue(select_canary(now=at(5), **opts))
+        self.assertTrue(select_canary(now=at(5, 59), **opts))
+        self.assertFalse(select_canary(now=at(4, 59), **opts))
+        self.assertFalse(select_canary(now=at(6), **opts))
+        self.assertFalse(select_canary(now=at(5), **(opts | {"attempt": "2"})))
+        self.assertFalse(select_canary(now=at(5), **(opts | {"event": "push"})))
+        for arg in ("recover", "bootstrap", "strict"):
+            self.assertFalse(select_canary(now=at(5), **opts, **{arg: True}))
+        self.assertFalse(select_canary(now=at(5), **opts, max_jobs="10"))
+
     def test_euraxess_prefix_is_enforced(self):
         from unittest.mock import Mock
         client = Mock()
@@ -53,13 +68,13 @@ class LocalInboxProductionContractTests(unittest.TestCase):
         self.delayed["source"]["retrieved_at"] = "2026-12-08T08:00:00+00:00"
         self.obj = packet(1, [self.delayed])
 
-    def run_finalizer(self, root, run_id, inbox):
+    def run_finalizer(self, root, run_id, inbox, **kwargs):
         cloud = _job("cloud", title="Lecturer in Exercise Physiology", detail=_full_detail())
         cloud["source"]["retrieved_at"] = "2026-12-08T09:00:00+00:00"
         _write_bundle(root, run_id, "cloud", [cloud], source_ids=["fixture_direct"])
         return run_production_finalization(run_id=run_id, artifact_root=root,
             output_root=root, observed_at="2026-12-09T06:00:00+00:00",
-            store=self.store, expected_shards=["cloud"], inbox_store=inbox)["core_result"]
+            store=self.store, expected_shards=["cloud"], inbox_store=inbox, **kwargs)["core_result"]
 
     def test_opt_in_persists_atomic_ledger_and_replay(self):
         with tempfile.TemporaryDirectory() as td:
@@ -69,6 +84,7 @@ class LocalInboxProductionContractTests(unittest.TestCase):
             state = self.store.load_current().state
             self.assertEqual(first["source_diagnostics"]["local_inbox"]["records"], 1)
             self.assertEqual(first["state"]["local_inbox_commit"], "COMMITTED")
+            self.assertTrue(first["consistency"]["raw_to_canonical_nonexpanding"])
             self.assertEqual(state["local_inbox"]["committed_batch_ids"], [f"{1:032x}"])
             self.assertEqual(len(state["jobs"]), 2)
             self.assertIn("If-Match", self.client.put_log[-1][1])
@@ -87,6 +103,36 @@ class LocalInboxProductionContractTests(unittest.TestCase):
             with patch("src.runtime.local_inbox_reader.read_objects", side_effect=OSError("offline")):
                 core = self.run_finalizer(Path(td), "offline", self.inbox)
             self.assertEqual(core["source_diagnostics"]["local_inbox"]["status"], "ERROR")
+            self.assertEqual(core["state"]["records_observed"], 1)
+            self.assertNotIn("local_inbox", self.store.load_current().state)
+
+    def test_initialization_failure_does_not_block_cloud(self):
+        with tempfile.TemporaryDirectory() as td:
+            core = self.run_finalizer(Path(td), "init-error", None, inbox_init_error="ValueError")
+            self.assertEqual(core["source_diagnostics"]["local_inbox"]["failure_stage"], "initialization")
+            self.assertEqual(core["state"]["records_observed"], 1)
+            self.assertNotIn("local_inbox", self.store.load_current().state)
+
+    def test_admission_failure_does_not_block_cloud(self):
+        with tempfile.TemporaryDirectory() as td:
+            with patch("src.runtime.local_inbox_reader.read_objects", return_value=iter([self.obj])), patch(
+                    "src.runtime.local_inbox_admission.admit_delayed", side_effect=ValueError("invalid")):
+                core = self.run_finalizer(Path(td), "admit-error", self.inbox)
+            self.assertEqual(core["source_diagnostics"]["local_inbox"]["failure_stage"], "admission")
+            self.assertEqual(core["state"]["records_observed"], 1)
+            self.assertNotIn("local_inbox", self.store.load_current().state)
+
+    def test_evaluation_failure_retries_cloud_only_before_write(self):
+        from src.runtime.preprod import canonicalize_records
+        def fail_combined(records):
+            if len(records) > 1:
+                raise ValueError("invalid optional record")
+            return canonicalize_records(records)
+        with tempfile.TemporaryDirectory() as td:
+            with patch("src.runtime.local_inbox_reader.read_objects", return_value=iter([self.obj])), patch(
+                    "src.runtime.preprod.canonicalize_records", side_effect=fail_combined):
+                core = self.run_finalizer(Path(td), "eval-error", self.inbox)
+            self.assertEqual(core["source_diagnostics"]["local_inbox"]["failure_stage"], "evaluation_or_projection")
             self.assertEqual(core["state"]["records_observed"], 1)
             self.assertNotIn("local_inbox", self.store.load_current().state)
 

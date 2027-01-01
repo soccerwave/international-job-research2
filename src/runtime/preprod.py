@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -282,6 +283,7 @@ def run_preprod_finalization(
     inbox_expected_generation: int | None = None,
     inbox_store=None,
     inbox_previous_state: dict | None = None,
+    inbox_init_error: str | None = None,
 ) -> dict[str, Any]:
     """Run the Stage 10 central path after immutable shards have finished."""
     present_shards = _present_shards(run_id=run_id, artifact_root=artifact_root)
@@ -322,35 +324,60 @@ def run_preprod_finalization(
         return summary
 
     raw_records = _load_fanin_records(run_id=run_id, output_root=output_root)
-    if inbox_store is not None:
-        from src.runtime.local_inbox_reader import prepare_inbox
-        from src.runtime.local_inbox_ledger import ledger_inputs
-        from src.runtime.local_inbox_admission import admit_delayed
-        if inbox_previous_state is None or inbox_plan is not None:
-            raise ValueError("Inbox requires exactly one authoritative planning state")
-        committed, watermarks = ledger_inputs(inbox_previous_state)
+    def inbox_failure(stage, error):
+        source_diagnostics["local_inbox"] = {"status": "ERROR", "records": 0,
+            "error": error, "failure_stage": stage,
+            "warnings": ["Inbox skipped before state mutation; existing sources continue."]}
+
+    def evaluate_records(records):
+        result, summary = canonicalize_records(records)
+        for record in result:
+            apply_central_availability(record, observed_at=observed_at)
+        evaluate_canonical_records(result)
+        _validate_canonical(result)
+        return result, summary
+
+    if inbox_init_error:
+        inbox_failure("initialization", inbox_init_error)
+    if inbox_store is not None and not inbox_init_error:
         try:
+            from src.runtime.local_inbox_reader import prepare_inbox
+            from src.runtime.local_inbox_ledger import ledger_inputs
+            from src.runtime.local_inbox_admission import admit_delayed
+            if inbox_previous_state is None or inbox_plan is not None:
+                raise ValueError("Inbox requires exactly one authoritative planning state")
+            committed, watermarks = ledger_inputs(inbox_previous_state)
             candidate = prepare_inbox(inbox_store, committed_ids=committed,
                                       watermarks=watermarks, cutoff=observed_at)
-        except Exception as exc:
-            source_diagnostics["local_inbox"] = {"status":"ERROR","records":0,
-                "error":type(exc).__name__,"warnings":["Inbox unavailable; existing sources continue."]}
-        else:
-            inbox_plan = admit_delayed(candidate, inbox_previous_state, raw_records)
+            # Do not let a failed optional source mutate the cloud-only input.
+            inbox_plan = admit_delayed(candidate, inbox_previous_state, deepcopy(raw_records))
             inbox_expected_generation = inbox_previous_state["generation"]
-            raw_records.extend(inbox_plan["records"])
             source_diagnostics["local_inbox"] = {"status":"PARTIAL","records":len(inbox_plan["records"]),
                 "error":"","warnings":["Delayed source completeness not certified."],
                 "candidate_batches":len(inbox_plan["candidate_batch_ids"]),
                 "rejected_batches":len(inbox_plan["rejected"]),
                 "stale_skipped":inbox_plan["stale_skipped"]}
-        degraded_sources = sorted(key for key, item in source_diagnostics.items()
-            if str(item.get("status") or "UNKNOWN").upper() in {"ERROR","PARTIAL"})
-    canonical, canonical_summary = canonicalize_records(raw_records)
-    for record in canonical:
-        apply_central_availability(record, observed_at=observed_at)
-    evaluate_canonical_records(canonical)
-    _validate_canonical(canonical)
+        except Exception as exc:
+            inbox_plan = None
+            inbox_expected_generation = None
+            inbox_failure("admission", type(exc).__name__)
+
+    if inbox_store is not None and inbox_plan is not None and inbox_plan["records"]:
+        try:
+            combined_records = deepcopy(raw_records) + inbox_plan["records"]
+            canonical, canonical_summary = evaluate_records(combined_records)
+            # Exercise projection before crossing the irreversible state-write boundary.
+            build_state_identity_projection(canonical)
+            raw_records = combined_records
+        except Exception as exc:
+            inbox_plan = None
+            inbox_expected_generation = None
+            inbox_failure("evaluation_or_projection", type(exc).__name__)
+            canonical, canonical_summary = evaluate_records(raw_records)
+    else:
+        canonical, canonical_summary = evaluate_records(raw_records)
+    degraded_sources = sorted(key for key, item in source_diagnostics.items()
+        if str(item.get("status") or "UNKNOWN").upper() in {"ERROR", "PARTIAL"})
 
     state_result, state_projection = persist_preprod_state(
         canonical,

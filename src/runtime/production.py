@@ -194,13 +194,15 @@ def run_production_finalization(
     allow_bootstrap: bool = False,
     strict_release: bool = False,
     inbox_store=None,
+    inbox_init_error: str | None = None,
 ) -> dict[str, Any]:
     """Run the accepted Stage 10 core against authoritative production state."""
     assert_production_store(store)
-    if inbox_store is not None and (strict_release or allow_bootstrap):
+    if (inbox_store is not None or inbox_init_error) and (strict_release or allow_bootstrap):
         raise ValueError('Delayed inbox is not supported in strict release or bootstrap')
     if inbox_store is not None and inbox_store.bucket == store.bucket:
-        raise ValueError('Inbox must use a separate bucket')
+        inbox_store = None
+        inbox_init_error = 'INBOX_BUCKET_NOT_SEPARATE'
     state_before = store.load_current(allow_missing=True)
     if not state_before.exists and not allow_bootstrap:
         raise RuntimeError(
@@ -240,6 +242,7 @@ def run_production_finalization(
         allow_bootstrap=allow_bootstrap,
         expected_shards=expected_shards,
         inbox_store=inbox_store,
+        inbox_init_error=inbox_init_error,
         inbox_previous_state=state_before.state if inbox_store is not None else None,
     )
     if (core.get("persistence") or {}).get("current_key") != PRODUCTION_STATE_KEY:

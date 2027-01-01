@@ -50,10 +50,15 @@ def main() -> int:
     artifact_root = Path(args.artifact_root)
     store = R2StateStore.from_env(prefix="")
     inbox = None
+    inbox_init_error = None
     if args.local_inbox:
-        from src.runtime.local_inbox_store import InboxStore
-        inbox = InboxStore.from_env()
-        inbox.read_prefix = 'local-inbox/v1/euraxess/'
+        try:
+            from src.runtime.local_inbox_store import InboxStore
+            inbox = InboxStore.from_env()
+            inbox.read_prefix = 'local-inbox/v1/euraxess/'
+        except Exception as exc:
+            inbox = None
+            inbox_init_error = type(exc).__name__
     result = run_production_finalization(
         run_id=args.run_id,
         artifact_root=artifact_root,
@@ -64,6 +69,7 @@ def main() -> int:
         allow_bootstrap=args.allow_bootstrap,
         strict_release=args.strict_release,
         inbox_store=inbox,
+        inbox_init_error=inbox_init_error,
     )
     result["run_observability"] = collect_run_observability(
         run_id=args.run_id,
