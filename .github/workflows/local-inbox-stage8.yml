@@ -9,6 +9,7 @@ on:
       - 'scripts/run_production_finalizer.py'
       - 'src/runtime/local_inbox_reader.py'
       - 'tests/test_local_inbox_rollout.py'
+      - 'RELEASE_FREEZE_V1.1.1.json'
 permissions:
   contents: read
 jobs:
@@ -27,5 +28,6 @@ jobs:
           python scripts/verify_stage8_freeze.py
           python scripts/verify_stage9_freeze.py
           python scripts/verify_stage10_freeze.py
+          python scripts/verify_v1_freeze.py
       - name: Test release gate and production contract against memory-only R2
         run: python -m unittest -v tests.test_local_inbox_rollout tests.test_state_identity_quarantine tests.test_stage8_r2 tests.test_stage8_state_writer tests.test_local_inbox_mixed tests.test_local_inbox_admission tests.test_local_inbox_plan

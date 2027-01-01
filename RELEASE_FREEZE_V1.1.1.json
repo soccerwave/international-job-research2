@@ -1,8 +1,8 @@
 {
   "freeze_patch_version": "V1.1.1",
   "base_manifest": "RELEASE_FREEZE_V1.1.0.json",
-  "status": "PROPOSED_COREHR_POST_PAGINATION_REPAIR_PR98",
-  "reason": "Refresh protected hashes only for the already merged University Vacancies Ireland collector repair and the explicitly proposed Luna-led report/CI workflow changes in PR #83. The accepted V1.1.0 baseline stays immutable; all unrelated protected files retain their original hashes. Proposed PR #98 explicitly changes frozen src/sources/core/corehr.py to recover CoreHR POST-form pagination. Override is scoped to that exact reviewed blob, does not retire any protection, and requires regression and live testing before merge.",
+  "status": "LOCAL_INBOX_STAGE8_VALIDATED_CANARY_PENDING",
+  "reason": "Refresh protected hashes only for the already merged University Vacancies Ireland collector repair and the explicitly proposed Luna-led report/CI workflow changes in PR #83. The accepted V1.1.0 baseline stays immutable; all unrelated protected files retain their original hashes. Proposed PR #98 explicitly changes frozen src/sources/core/corehr.py to recover CoreHR POST-form pagination. Override is scoped to that exact reviewed blob, does not retire any protection, and requires regression and live testing before merge. Local delayed EURAXESS inbox stage 8 adds explicit reviewed overrides for the three affected production files; main CI exposed the unrefreshed V1 patch. The baseline and all other protections are unchanged.",
   "retired_protected_paths": [
     ".github/workflows/recover-production-state.yml",
     ".github/workflows/test-public-readiness.yml",
@@ -11,10 +11,28 @@
   ],
   "protected_git_blob_overrides": {
     ".github/workflows/ci.yml": "aad88f956437790d3c341841e6b171b3da9e854c",
-    ".github/workflows/production.yml": "538c13b7d982848a734af481f6f78209f9500112",
+    ".github/workflows/production.yml": "5dfc1ff3395cd985f770e8c424cda0cfa741f753",
     "scripts/verify_v1_freeze.py": "85efedfdfaf6958b38f617de1e00f64bd9d87fd6",
     ".github/workflows/publish-control-plane-report.yml": "6ce9bab594c44666a057e366753611a55c701f0b",
     "src/sources/core/university_vacancies.py": "a6ecddf566361d1ea9b89a73922b229d2868d823",
-    "src/sources/core/corehr.py": "1dd211cb13b8b2ff60cdb4318d26b2de5b43dcc9"
+    "src/sources/core/corehr.py": "1dd211cb13b8b2ff60cdb4318d26b2de5b43dcc9",
+    "scripts/run_production_finalizer.py": "41a84ad166aca80ad232e40342639a4978b6d82e",
+    "src/runtime/production.py": "72ced3a59730cee1452caa0677eb853df7ccf4ee"
+  },
+  "local_inbox_rollout": {
+    "status": "STAGE8_REGRESSION_VALIDATED_CANARY_PENDING",
+    "date": "2027-01-01",
+    "reviewed_commit": "0f3f2b2ad7e622fe24de9feac653e9cff9148a05",
+    "stage7_shadow_run": 50796132565,
+    "stage8_gate_run": 53140888971,
+    "stage8_isolated_run": 53140888944,
+    "stage8_identity_run": 53140888866,
+    "previous_effective_blobs": {
+      ".github/workflows/production.yml": "538c13b7d982848a734af481f6f78209f9500112",
+      "scripts/run_production_finalizer.py": "4b33d3a2d9b2d8321e48d270c44824c65a925d85",
+      "src/runtime/production.py": "8f198fb3d0d3522fc62d9b6ae20bdf8a2200c068"
+    },
+    "scope": "Exact reviewed production workflow, CLI and finalizer blobs; one-run EURAXESS opt-in only, disabled by default. No historical live acceptance claim or retired protection added.",
+    "production_canary": "PENDING"
   }
 }
