@@ -33,7 +33,7 @@
       "src/runtime/production.py": "8f198fb3d0d3522fc62d9b6ae20bdf8a2200c068"
     },
     "scope": "Exact reviewed production workflow, CLI and finalizer blobs; one-run EURAXESS opt-in only, disabled by default. No historical live acceptance claim or retired protection added. Stage 9 adds an expiring automatic dispatch window and pre-mutation fail-open protections; canary acceptance remains pending.",
-    "production_canary": "PENDING",
+    "production_canary": "JAN02_INBOX_READ_AND_CAS_PASSED_ADMISSION_FAILED",
     "stage9_safety_revision": {
       "date": "2027-01-01",
       "status": "REGRESSION_AND_LIVE_CANARY_PENDING",
@@ -42,6 +42,17 @@
         "scripts/run_production_finalizer.py": "41a84ad166aca80ad232e40342639a4978b6d82e",
         "src/runtime/production.py": "72ced3a59730cee1452caa0677eb853df7ccf4ee"
       }
+    },
+    "jan02_incident_recovery": {
+      "status": "READ_ONLY_SHADOW_PASSED_LIVE_RECOVERY_PENDING",
+      "production_run": 53251361457,
+      "shadow_run": 53282978031,
+      "incident_batches": 37,
+      "admitted_records": 1794,
+      "stale_skipped": 3,
+      "identity_conflicts": 0,
+      "replay_records": 0,
+      "auto_window_utc": "2027-01-03T05:00:00Z/2027-01-03T06:00:00Z"
     }
   }
 }

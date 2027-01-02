@@ -344,19 +344,24 @@ def run_preprod_finalization(
             from src.runtime.local_inbox_reader import prepare_inbox
             from src.runtime.local_inbox_ledger import ledger_inputs
             from src.runtime.local_inbox_admission import admit_delayed
+            from src.runtime.local_inbox_recovery import recovery_targets, mark_recovery_plan
             if inbox_previous_state is None or inbox_plan is not None:
                 raise ValueError("Inbox requires exactly one authoritative planning state")
             committed, watermarks = ledger_inputs(inbox_previous_state)
-            candidate = prepare_inbox(inbox_store, committed_ids=committed,
+            recovery = recovery_targets(inbox_previous_state, committed)
+            candidate = prepare_inbox(inbox_store, committed_ids=committed - recovery,
                                       watermarks=watermarks, cutoff=observed_at)
             # Do not let a failed optional source mutate the cloud-only input.
             inbox_plan = admit_delayed(candidate, inbox_previous_state, deepcopy(raw_records))
+            mark_recovery_plan(inbox_plan, recovery)
             inbox_expected_generation = inbox_previous_state["generation"]
             source_diagnostics["local_inbox"] = {"status":"PARTIAL","records":len(inbox_plan["records"]),
                 "error":"","warnings":["Delayed source completeness not certified."],
                 "candidate_batches":len(inbox_plan["candidate_batch_ids"]),
                 "rejected_batches":len(inbox_plan["rejected"]),
-                "stale_skipped":inbox_plan["stale_skipped"]}
+                "stale_skipped":inbox_plan["stale_skipped"],
+                "recovery_incident":inbox_plan.get("recovery_incident"),
+                "recovery_batches":len(recovery)}
         except Exception as exc:
             inbox_plan = None
             inbox_expected_generation = None

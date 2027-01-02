@@ -1,5 +1,6 @@
 """Experimental ledger embedded in the same atomic state document as jobs."""
 from .local_inbox_plan import stamp
+from .local_inbox_recovery import INCIDENT, incident_ids_match
 
 def ledger_inputs(state):
     ledger = state.get("local_inbox", {})
@@ -11,6 +12,14 @@ def ledger_inputs(state):
 
 def commit_plan(state, plan):
     ids, watermarks = ledger_inputs(state)
+    recovered = set(state.get("local_inbox", {}).get("recovered_incidents", []))
+    if plan.get("recovery_incident"):
+        targets = set(plan["recovery_batch_ids"])
+        if (plan["recovery_incident"] != INCIDENT or not incident_ids_match(targets)
+                or not targets <= ids or not targets <= set(plan["candidate_batch_ids"])
+                or INCIDENT in recovered):
+            raise ValueError("Invalid or repeated incident recovery")
+        recovered.add(INCIDENT)
     ids.update(plan["candidate_batch_ids"])
     for record in plan["records"]:
         source = record["source"]
@@ -22,4 +31,6 @@ def commit_plan(state, plan):
     for (source, job), value in sorted(watermarks.items()):
         nested.setdefault(source, {})[job] = value
     state["local_inbox"] = {"committed_batch_ids": sorted(ids), "watermarks": nested}
+    if recovered:
+        state["local_inbox"]["recovered_incidents"] = sorted(recovered)
     return state

@@ -7,12 +7,12 @@ from pathlib import Path
 
 def select_canary(*, ref, requested=False, recover=False, bootstrap=False,
                   strict=False, max_jobs="all", now=None, event="", attempt=""):
-    # 06:00–07:00 Madrid on January 2 (05:00–06:00 UTC).
+    # 06:00–07:00 Madrid on January 3 (recovery canary) (05:00–06:00 UTC).
     # Fail closed outside the window, including retries and other event types.
     auto = (
         now is not None
-        and datetime(2027, 1, 2, 5, tzinfo=timezone.utc) <= now
-        < datetime(2027, 1, 2, 6, tzinfo=timezone.utc)
+        and datetime(2027, 1, 3, 5, tzinfo=timezone.utc) <= now
+        < datetime(2027, 1, 3, 6, tzinfo=timezone.utc)
         and event == "workflow_dispatch" and attempt == "1"
     )
     if ref != "refs/heads/main":

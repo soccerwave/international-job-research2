@@ -34,16 +34,25 @@ class LocalInboxRolloutTests(unittest.TestCase):
     def test_expiring_automatic_window(self):
         main = "refs/heads/main"
         opts = dict(ref=main, event="workflow_dispatch", attempt="1")
-        at = lambda h, m=0: datetime(2027, 1, 2, h, m, tzinfo=timezone.utc)
+        at = lambda h, m=0: datetime(2027, 1, 3, h, m, tzinfo=timezone.utc)
         self.assertTrue(select_canary(now=at(5), **opts))
         self.assertTrue(select_canary(now=at(5, 59), **opts))
         self.assertFalse(select_canary(now=at(4, 59), **opts))
         self.assertFalse(select_canary(now=at(6), **opts))
+        self.assertFalse(select_canary(now=datetime(2027, 1, 2, 5, tzinfo=timezone.utc), **opts))
         self.assertFalse(select_canary(now=at(5), **(opts | {"attempt": "2"})))
         self.assertFalse(select_canary(now=at(5), **(opts | {"event": "push"})))
         for arg in ("recover", "bootstrap", "strict"):
             self.assertFalse(select_canary(now=at(5), **opts, **{arg: True}))
         self.assertFalse(select_canary(now=at(5), **opts, max_jobs="10"))
+
+    def test_incident_recovery_refuses_unverified_production_ledger(self):
+        from src.runtime.local_inbox_recovery import recovery_targets, INCIDENT
+        state = {"generation": 131, "last_run_id": "prod-fixture"}
+        with self.assertRaises(ValueError):
+            recovery_targets(state, {"a" * 32})
+        state["local_inbox"] = {"recovered_incidents": [INCIDENT]}
+        self.assertEqual(recovery_targets(state, {"a" * 32}), set())
 
     def test_euraxess_prefix_is_enforced(self):
         from unittest.mock import Mock
@@ -135,6 +144,46 @@ class LocalInboxProductionContractTests(unittest.TestCase):
             self.assertEqual(core["source_diagnostics"]["local_inbox"]["failure_stage"], "evaluation_or_projection")
             self.assertEqual(core["state"]["records_observed"], 1)
             self.assertNotIn("local_inbox", self.store.load_current().state)
+
+    def test_incident_recovery_commits_once_without_uncommitting(self):
+        import hashlib
+        from src.runtime.local_inbox_recovery import INCIDENT
+        target = f"{1:032x}"
+        digest = hashlib.sha256(target.encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # Simulate the original failure: the batch was acknowledged, all rows skipped.
+            def faulty_admission(plan, state, cloud):
+                return {**plan, "records": [], "stale_skipped": len(plan["records"])}
+            with patch("src.runtime.local_inbox_reader.read_objects", return_value=iter([self.obj])), patch(
+                    "src.runtime.local_inbox_admission.admit_delayed", side_effect=faulty_admission):
+                self.run_finalizer(root, "bad-first", self.inbox)
+            prior = self.store.load_current().state["local_inbox"]
+            self.assertEqual(prior["committed_batch_ids"], [target])
+            self.assertEqual(prior["watermarks"], {})
+            # Narrow the incident proof to this single fixture.
+            with patch("src.runtime.local_inbox_recovery.INCIDENT_BATCH_COUNT", 1), patch(
+                    "src.runtime.local_inbox_recovery.INCIDENT_IDS_SHA256", digest), patch(
+                    "src.runtime.local_inbox_recovery.INCIDENT_GENERATION", 1):
+                # Missing incident objects must not consume the recovery or stop cloud.
+                with patch("src.runtime.local_inbox_reader.read_objects", return_value=iter([])):
+                    missing = self.run_finalizer(root, "missing", self.inbox)
+                self.assertEqual(missing["source_diagnostics"]["local_inbox"]["status"], "ERROR")
+                self.assertEqual(self.store.load_current().state["local_inbox"], prior)
+                with patch("src.runtime.local_inbox_reader.read_objects", return_value=iter([self.obj])):
+                    recovered = self.run_finalizer(root, "recover", self.inbox)
+                self.assertEqual(recovered["source_diagnostics"]["local_inbox"]["records"], 1)
+                self.assertEqual(recovered["source_diagnostics"]["local_inbox"]["recovery_batches"], 1)
+                self.assertEqual(recovered["state"]["local_inbox_commit"], "COMMITTED")
+                ledger = self.store.load_current().state["local_inbox"]
+                self.assertEqual(ledger["committed_batch_ids"], [target])
+                self.assertEqual(ledger["recovered_incidents"], [INCIDENT])
+                self.assertEqual(len(ledger["watermarks"]["euraxess"]), 1)
+                with patch("src.runtime.local_inbox_reader.read_objects", return_value=iter([self.obj])):
+                    replay = self.run_finalizer(root, "replay", self.inbox)
+                self.assertEqual(replay["source_diagnostics"]["local_inbox"]["records"], 0)
+                self.assertEqual(replay["source_diagnostics"]["local_inbox"]["recovery_batches"], 0)
+                self.assertEqual(self.store.load_current().state["local_inbox"], ledger)
 
     def test_stale_plan_refuses_mutation(self):
         before = self.store.load_current()
